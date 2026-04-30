@@ -1,12 +1,13 @@
 import { Route,  BrowserRouter,  Routes } from "react-router-dom";
-import Home from "./pages/index";
-import About from "./pages/about";
-import Service from "./pages/services";
-import Header from "./components/Header";
 import Footer from "./components/Footer"; 
-import  Contact  from "./pages/contact";
-import Projects from "./pages/projects";
-import WhatsAppButton from "./components/WhatsAppButton";
+import WhatsAppButton from "./components/common/WhatsAppButton";
+import Header from "./components/Header";
+import About from "./pages/public/About";
+import Projects from "./pages/public/Projects";
+import Service from "./pages/public/Services";
+import Home from "./pages/public/Home";
+import Contact from "./pages/public/Contact";
+
 function App() {
   return (
     <BrowserRouter>

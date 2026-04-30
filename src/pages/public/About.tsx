@@ -1,6 +1,6 @@
 import teamImage from "../assets/solar-team.jpg";
 
-import {  Stagger, StaggerItem,  Reveal } from "../components/Reveal";
+import {  Stagger, StaggerItem,  Reveal } from "../../components/common/Reveal";
 
 export default
 

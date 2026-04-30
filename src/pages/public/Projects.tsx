@@ -4,7 +4,7 @@ import heroImage from "../assets/hero-solar.jpg";
 import teamImage from "../assets/solar-team.jpg";
 
 import { Link } from "react-router-dom";
-import {  Stagger, StaggerItem,  Reveal } from "../components/Reveal";
+import {  Stagger, StaggerItem,  Reveal } from "../../components/common/Reveal";
 export default function ProjectsPage() {
 
 const projects = [

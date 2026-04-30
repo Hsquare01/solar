@@ -1,10 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-
 import heroImage from "../assets/hero-solar.jpg";
 import servicesImage from "../assets/solar-services.jpg";
 import projectImage from "../assets/solar-project.jpg";
-import {  Stagger, StaggerItem,  Reveal } from "../components/Reveal";
+import {  Stagger, StaggerItem,  Reveal } from "../../components/common/Reveal";
 
 // import { Reveal, Stagger, StaggerItem } from "@/components/Reveal";
 

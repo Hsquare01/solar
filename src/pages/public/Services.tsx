@@ -1,7 +1,6 @@
-import servicesImage from "../assets/solar-services.jpg";
-
 import { Link } from "react-router-dom";
-import {  Stagger, StaggerItem,  Reveal } from "../components/Reveal";
+import {  Stagger, StaggerItem,  Reveal } from "../../components/common/Reveal";
+import servicesImage from "../assets/solar-services.jpg";
 
 // export const Route = createFileRoute("/services")({
 //   head: () => ({
