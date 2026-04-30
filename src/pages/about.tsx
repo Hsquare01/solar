@@ -1,6 +1,5 @@
 import teamImage from "../assets/solar-team.jpg";
 
-import { Link } from "react-router-dom";
 import {  Stagger, StaggerItem,  Reveal } from "../components/Reveal";
 
 export default

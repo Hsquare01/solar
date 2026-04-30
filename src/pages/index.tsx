@@ -247,8 +247,8 @@ function SavingsCalculator() {
   const savingsRate = isResidential ? 0.9 : 0.75; // commercial offsets ~75% (load curve)
   const annualSavings = Math.round(clampedBill * 12 * savingsRate);
   
-  const capexPerKw = isResidential ? 60000 : 50000;
-  const subsidy = isResidential ? Math.min(78000, kwRequired >= 3 ? 78000 : 0) : 0;
+  // const capexPerKw = isResidential ? 60000 : 50000;
+  // const subsidy = isResidential ? Math.min(78000, kwRequired >= 3 ? 78000 : 0) : 0;
   
   // Lifetime is 30 years
   const lifetime = annualSavings * 30;

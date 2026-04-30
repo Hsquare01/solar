@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 
 const NUMBERS = [
   { label: "Pooja Singla", phone: "918699409973" },
@@ -6,18 +5,16 @@ const NUMBERS = [
 ];
 
 export default function WhatsAppButton() {
-  const [userName, setUserName] = useState("");
-  const [page, setPage] = useState("");
 
-  useEffect(() => {
-    // 👤 Get saved name (if exists)
-    const name = localStorage.getItem("user_name") || "";
-    setUserName(name);
+  // useEffect(() => {
+  //   // 👤 Get saved name (if exists)
+  //   // const name = localStorage.getItem("user_name") || "";
+  //   // setUserName(name);
 
-    // 🌐 Get current page path
-    const path = window.location.pathname;
-    setPage(path);
-  }, []);
+  //   // 🌐 Get current page path
+  //   // const path = window.location.pathname;
+  //   // setPage(path);
+  // }, []);
 
   // 🧠 Dynamic message builder
   const getMessage = () => {

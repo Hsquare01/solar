@@ -1,11 +1,17 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
-    "./index.tsx",
+    "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
-    extend: {},
+    extend: {
+      colors: {
+        navy: "#0B1F3A",       // main dark blue
+        solar: "#FDB813",      // yellow accent
+        "solar-foreground": "#ffffff",
+      },
+    },
   },
   plugins: [],
-}
+};
