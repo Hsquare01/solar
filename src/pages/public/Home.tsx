@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import heroImage from "../assets/hero-solar.jpg";
-import servicesImage from "../assets/solar-services.jpg";
-import projectImage from "../assets/solar-project.jpg";
+import servicesImage from "../../assets/solar-services.jpg";
+import heroImage from "../../assets/hero-solar.jpg";
+import projectImage from "../../assets/solar-project.jpg";
 import {  Stagger, StaggerItem,  Reveal } from "../../components/common/Reveal";
 
 // import { Reveal, Stagger, StaggerItem } from "@/components/Reveal";
@@ -65,7 +65,7 @@ export default function HomePage() {
           <Stagger className="grid grid-cols-2 gap-4 md:grid-cols-4" stagger={0.08} amount={0.3}>
             {[
               { value: "150+", label: "Projects Completed" },
-              { value: "50MW+", label: "Capacity Installed" },
+              { value: "2MW+", label: "Capacity Installed" },
               { value: "3", label: "States Covered" },
               { value: "10+", label: "Years Experience" },
             ].map((stat) => (

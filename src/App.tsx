@@ -7,9 +7,13 @@ import Projects from "./pages/public/Projects";
 import Service from "./pages/public/Services";
 import Home from "./pages/public/Home";
 import Contact from "./pages/public/Contact";
+import Login from "./pages/auth/Login";
+import Register from "./pages/auth/Register";
+import { AuthProvider } from "./context/AuthContext";
 
 function App() {
   return (
+    <AuthProvider>
     <BrowserRouter>
       <Header />
       <Routes>
@@ -18,10 +22,14 @@ function App() {
         <Route path="/projects" element={<Projects />} /> 
         <Route path="/about" element={<About />} />
         <Route path="/contact" element={<Contact />} />
-      </Routes>
+        {/* --- NEW LOGIN ROUTE --- */}
+        <Route path="/login" element={<Login />} />
+         {/* --- NEW REGISTER ROUTE --- */}
+        <Route path="/register" element={<Register />} /> </Routes>
       <Footer />
       <WhatsAppButton />
     </BrowserRouter>
+    </AuthProvider>
   );
 }
 
