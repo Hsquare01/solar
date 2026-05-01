@@ -42,6 +42,7 @@ export default function Register() {
         email: formData.email,
         password: formData.password,
         phone: formData.phone,
+        role: "user",
         referrerCode: formData.referrerCode,
       };
 

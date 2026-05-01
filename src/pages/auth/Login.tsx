@@ -30,7 +30,7 @@ export default function Login() {
 
       // Redirect based on role
       if (user.role === 'admin') {
-        navigate('/admin-portal');
+        navigate('/admin');
       } else {
         navigate('/user-portal');
       }

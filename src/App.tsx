@@ -10,6 +10,8 @@ import Contact from "./pages/public/Contact";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 import { AuthProvider } from "./context/AuthContext";
+import UserPortal from "./pages/dashboard/UserDashboard";
+import AdminDashboard from "./pages/dashboard/AdminDashboard";
 
 function App() {
   return (
@@ -25,7 +27,11 @@ function App() {
         {/* --- NEW LOGIN ROUTE --- */}
         <Route path="/login" element={<Login />} />
          {/* --- NEW REGISTER ROUTE --- */}
-        <Route path="/register" element={<Register />} /> </Routes>
+        <Route path="/register" element={<Register />} />
+        <Route path="/user-portal" element={<UserPortal />} />
+        <Route path="/admin" element={<AdminDashboard />} />
+        <Route path="*" element={<h1 className="text-center mt-20 text-3xl">404 - Page Not Found</h1>} />
+         </Routes>
       <Footer />
       <WhatsAppButton />
     </BrowserRouter>
