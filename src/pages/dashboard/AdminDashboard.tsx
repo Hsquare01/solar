@@ -22,7 +22,7 @@ export default function AdminDashboard() {
 
   const fetchQueries = async () => {
     try {
-      const res = await api.get("/query"); // ✅ your GET API
+      const res = await api.get("/queries"); // ✅ your GET API
       setQueries(res.data.data);
     } catch (err) {
       console.error("Error fetching queries");
