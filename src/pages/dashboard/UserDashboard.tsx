@@ -35,7 +35,6 @@ const PENDING_LEADS = [
   { name: "Parminder Bains", date: "Apr 05, 2025", expected: "₹1,200", stage: "Contacted" },
   { name: "Jaspreet Walia", date: "Mar 15, 2025", expected: "₹500", stage: "Interested" },
   { name: "Kuldeep Verma", date: "Mar 01, 2025", expected: "₹300", stage: "Contacted" },
-  { name: "Ludhiana Lead", date: "Apr 30, 2025", expected: "₹200", stage: "New" },
 ];
 
 const statusStyles: Record<string, string> = {
