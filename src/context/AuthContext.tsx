@@ -1,67 +1,86 @@
-import { createContext, useState, useContext, useEffect, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  type ReactNode,
+} from "react";
 
-type User = {
+/* ───── TYPES ───── */
+export type UserRole = "admin" | "user";
+
+export interface AuthUser {
   id: string;
   email: string;
-  role?: string;
-};
+  name: string;
+  role: UserRole;
+}
 
-type AuthContextType = {
-  user: User | null;
+interface AuthContextType {
+  user: AuthUser | null;
   token: string | null;
   loading: boolean;
-  login: (user: User, token: string) => void;
-  logout: () => void;
-};
 
+  login: (user: AuthUser, token: string) => void;
+  logout: () => void;
+}
+
+/* ───── CONTEXT ───── */
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(null);
+/* ───── PROVIDER ───── */
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  /* 🔁 Restore session on refresh */
   useEffect(() => {
     try {
-      const savedToken = localStorage.getItem("token");
       const savedUser = localStorage.getItem("user");
+      const savedToken = localStorage.getItem("token");
 
-      if (savedToken && savedUser) {
-        setToken(savedToken);
+      if (savedUser && savedToken) {
         setUser(JSON.parse(savedUser));
+        setToken(savedToken);
       }
-    } catch (error) {
-      console.error("Error parsing user data", error);
+    } catch (err) {
+      console.error("Auth restore failed:", err);
       localStorage.clear();
     } finally {
       setLoading(false);
     }
   }, []);
 
-  const login = (user: User, token: string) => {
+  /* 🔐 LOGIN */
+  const login = (user: AuthUser, token: string) => {
     setUser(user);
     setToken(token);
 
-    localStorage.setItem("token", token);
     localStorage.setItem("user", JSON.stringify(user));
+    localStorage.setItem("token", token);
   };
 
+  /* 🚪 LOGOUT */
   const logout = () => {
     setUser(null);
     setToken(null);
 
-    localStorage.removeItem("token");
     localStorage.removeItem("user");
+    localStorage.removeItem("token");
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, loading }}>
+    <AuthContext.Provider
+      value={{ user, token, loading, login, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );
-};
+}
 
-export const useAuth = () => {
+/* ───── HOOK ───── */
+export function useAuth() {
   const context = useContext(AuthContext);
 
   if (!context) {
@@ -69,4 +88,4 @@ export const useAuth = () => {
   }
 
   return context;
-};
+}
