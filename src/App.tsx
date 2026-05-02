@@ -1,5 +1,5 @@
-import { Route,  BrowserRouter,  Routes } from "react-router-dom";
-import Footer from "./components/Footer"; 
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import Footer from "./components/Footer";
 import WhatsAppButton from "./components/common/WhatsAppButton";
 import Header from "./components/Header";
 import About from "./pages/public/About";
@@ -14,31 +14,81 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import AdminLayout from "./layout/Adminlayout";
 import UserLayout from "./layout/UserLayout";
 import AdminOverview from "./pages/admin/AdminOverview";
-import UserOverview from "./pages/user/UserOverview";
 import AdminAnalytics from "./pages/admin/AdminAnalytics";
 import AdminQueries from "./pages/admin/AdminQueries";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminUsers from "./pages/admin/AdminUsers";
+import UserOverview from "./pages/user/UserOverview";
 import UserEarnings from "./pages/user/UserEarning";
 import UserProfile from "./pages/user/UserProfile";
 import UserReferrals from "./pages/user/UserReferrals";
 
+// ✅ PUBLIC LAYOUT (Header + Footer + WhatsApp)
+function PublicLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <Header />
+      {children}
+      <Footer />
+      <WhatsAppButton />
+    </>
+  );
+}
+
 function App() {
   return (
     <AuthProvider>
-    <BrowserRouter>
-      <Header />
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/services" element={<Service/>} />
-        <Route path="/projects" element={<Projects />} /> 
-        <Route path="/about" element={<About />} />
-        <Route path="/contact" element={<Contact />} />
-        {/* --- NEW LOGIN ROUTE --- */}
-        <Route path="/login" element={<Login />} />
-         {/* --- NEW REGISTER ROUTE --- */}
-        <Route path="/register" element={<Register />} />
-        <Route
+      <BrowserRouter>
+        <Routes>
+
+          {/* ───── PUBLIC ROUTES ───── */}
+          <Route
+            path="/"
+            element={
+              <PublicLayout>
+                <Home />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path="/services"
+            element={
+              <PublicLayout>
+                <Service />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path="/projects"
+            element={
+              <PublicLayout>
+                <Projects />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path="/about"
+            element={
+              <PublicLayout>
+                <About />
+              </PublicLayout>
+            }
+          />
+          <Route
+            path="/contact"
+            element={
+              <PublicLayout>
+                <Contact />
+              </PublicLayout>
+            }
+          />
+
+          {/* ───── AUTH ROUTES (no header/footer) ───── */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+
+          {/* ───── ADMIN ROUTES ───── */}
+          <Route
             path="/admin"
             element={
               <ProtectedRoute role="admin">
@@ -52,8 +102,8 @@ function App() {
             <Route path="users" element={<AdminUsers />} />
             <Route path="settings" element={<AdminSettings />} />
           </Route>
- 
-          {/* ── User portal: /user-portal/* ── */}
+
+          {/* ───── USER ROUTES ───── */}
           <Route
             path="/user-portal"
             element={
@@ -67,12 +117,21 @@ function App() {
             <Route path="earnings" element={<UserEarnings />} />
             <Route path="profile" element={<UserProfile />} />
           </Route>
- 
-        <Route path="*" element={<h1 className="text-center mt-20 text-3xl">404 - Page Not Found</h1>} />
-         </Routes>
-      <Footer />
-      <WhatsAppButton />
-    </BrowserRouter>
+
+          {/* ───── 404 ───── */}
+          <Route
+            path="*"
+            element={
+              <PublicLayout>
+                <h1 className="text-center mt-20 text-3xl">
+                  404 - Page Not Found
+                </h1>
+              </PublicLayout>
+            }
+          />
+
+        </Routes>
+      </BrowserRouter>
     </AuthProvider>
   );
 }
