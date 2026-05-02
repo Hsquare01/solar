@@ -15,9 +15,9 @@ export default function Header() {
   const navigate = useNavigate();
 
   // Redirect logic to call your QR_code frontend portal
-  const handlePortalLogin = () => {
-    navigate("/login");
-  };
+  // const handlePortalLogin = () => {
+  //   navigate("/login");
+  // };
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-navy/95 backdrop-blur-md border-b border-solar/10">
@@ -59,7 +59,7 @@ export default function Header() {
           })}
 
           {/* --- NEW LOGIN BUTTON --- */}
-          <button
+          {/* <button
             onClick={handlePortalLogin}
             className="ml-4 mr-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-all duration-200 border border-solar/20 hover:bg-solar/10"
             style={{ 
@@ -68,7 +68,7 @@ export default function Header() {
             }}
           >
             Login
-          </button>
+          </button> */}
 
           <Link
             to="/contact"
@@ -112,13 +112,13 @@ export default function Header() {
             </Link>
           ))}
           {/* Mobile Login Button */}
-          <button
+          {/* <button
             onClick={handlePortalLogin}
             className="w-full mt-4 rounded-lg px-4 py-3 text-sm font-bold text-center border border-solar/30"
             style={{ color: "oklch(0.75 0.16 65)" }}
           >
             Login
-          </button>
+          </button> */}
         </div>
       )}
     </header>
