@@ -21,7 +21,7 @@ export default function AdminUsers() {
 
   useEffect(() => {
     api
-      .get("/users")
+      .get("/user")
       .then((res) => setUsers(res.data.data))
       .catch(() => showToast("Failed to load users"))
       .finally(() => setLoading(false));
