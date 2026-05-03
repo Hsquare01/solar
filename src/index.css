@@ -231,4 +231,23 @@
     opacity: 1;
     transform: scale(1);
   }
+  
+}
+/* ── Contact Page Background Effects ── */
+@keyframes floatOrb {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  33%       { transform: translateY(-18px) scale(1.03); }
+  66%       { transform: translateY(10px) scale(0.97); }
+}
+
+@keyframes rise {
+  0%   { transform: translateY(0); opacity: 0; }
+  10%  { opacity: 0.8; }
+  90%  { opacity: 0.5; }
+  100% { transform: translateY(-100vh); opacity: 0; }
+}
+
+.particle {
+  animation: rise var(--dur2) linear infinite var(--del2);
+  opacity: 0;
 }
