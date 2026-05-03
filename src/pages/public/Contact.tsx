@@ -5,6 +5,7 @@ export default function ContactPage() {
     name: "", phone: "", email: "",
     projectType: "Residential", message: ""
   });
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [particles] = useState(() =>
     Array.from({ length: 18 }, (_, i) => ({
@@ -16,7 +17,6 @@ export default function ContactPage() {
     }))
   );
 
-  // Inject keyframes directly into the document
   useEffect(() => {
     const style = document.createElement("style");
     style.innerHTML = `
@@ -36,11 +36,41 @@ export default function ContactPage() {
     return () => { document.head.removeChild(style); };
   }, []);
 
-  const handleChange = (e: any) =>
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+  const handleChange = (e: any) => {
+    const { name, value } = e.target;
+    setFormData({ ...formData, [name]: value });
+    // Clear error for this field as user types
+    if (errors[name]) {
+      setErrors((prev) => ({ ...prev, [name]: "" }));
+    }
+  };
+
+  const validate = (): boolean => {
+    const newErrors: Record<string, string> = {};
+
+    if (!formData.name.trim()) {
+      newErrors.name = "Name is required.";
+    }
+
+    const phoneDigits = formData.phone.replace(/\D/g, "");
+    if (!formData.phone.trim()) {
+      newErrors.phone = "Phone number is required.";
+    } else if (phoneDigits.length !== 10) {
+      newErrors.phone = "Enter a valid 10-digit phone number.";
+    }
+
+    if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      newErrors.email = "Enter a valid email address.";
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const handleSubmit = async (e: any) => {
     e.preventDefault();
+    if (!validate()) return;
+
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}queries/submit`, {
         method: "POST",
@@ -48,14 +78,30 @@ export default function ContactPage() {
         body: JSON.stringify(formData),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message);
+      if (!res.ok) {
+        // Try to map API error back to a specific field
+        const msg: string = data.message || "Something went wrong.";
+        if (msg.toLowerCase().includes("phone")) {
+          setErrors((prev) => ({ ...prev, phone: msg }));
+        } else if (msg.toLowerCase().includes("email")) {
+          setErrors((prev) => ({ ...prev, email: msg }));
+        } else if (msg.toLowerCase().includes("name")) {
+          setErrors((prev) => ({ ...prev, name: msg }));
+        } else {
+          setErrors((prev) => ({ ...prev, form: msg }));
+        }
+        return;
+      }
       setSubmitted(true);
     } catch (err: any) {
-      alert(err.message);
+      setErrors({ form: err.message || "Network error. Please try again." });
     }
   };
 
-  const inputClass = "mt-1 w-full rounded-lg border border-gray-200 bg-white/90 px-4 py-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-[#e8920a] focus:border-[#e8920a] transition-all";
+  const inputClass = (field: string) =>
+    `mt-1 w-full rounded-lg border ${
+      errors[field] ? "border-red-400 focus:ring-red-400 focus:border-red-400" : "border-gray-200 focus:ring-[#e8920a] focus:border-[#e8920a]"
+    } bg-white/90 px-4 py-3 text-sm text-foreground focus:outline-none focus:ring-2 transition-all`;
 
   return (
     <main className="pt-24 relative">
@@ -71,7 +117,6 @@ export default function ContactPage() {
           `
         }}
       >
-        {/* Grid lines */}
         <div style={{
           position: 'absolute', inset: 0,
           backgroundImage: `
@@ -81,7 +126,6 @@ export default function ContactPage() {
           backgroundSize: '60px 60px',
         }} />
 
-        {/* Floating orbs */}
         {[
           { w: 420, h: 420, top: -100, left: -80, dur: 14, delay: 0 },
           { w: 280, h: 280, top: 250, right: -50, dur: 11, delay: -4 },
@@ -102,7 +146,6 @@ export default function ContactPage() {
           }} />
         ))}
 
-        {/* Rising particles */}
         {particles.map(p => (
           <div key={p.id} style={{
             position: 'absolute',
@@ -174,36 +217,96 @@ export default function ContactPage() {
                   <p className="mt-2 text-sm text-muted-foreground">We'll get back to you within 24 hours.</p>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-5">
+                <form onSubmit={handleSubmit} className="space-y-5" noValidate>
                   <h3 className="text-lg font-bold text-card-foreground mb-2">Request a Free Quote</h3>
+
+                  {/* Form-level error */}
+                  {errors.form && (
+                    <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-600">
+                      {errors.form}
+                    </div>
+                  )}
+
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Name</label>
-                      <input name="name" value={formData.name} onChange={handleChange} required type="text" className={inputClass} placeholder="Your name" />
+                      <input
+                        name="name"
+                        value={formData.name}
+                        onChange={handleChange}
+                        type="text"
+                        className={inputClass("name")}
+                        placeholder="Your name"
+                      />
+                      {errors.name && (
+                        <p className="mt-1 text-xs text-red-500 flex items-center gap-1">
+                          <span>⚠</span> {errors.name}
+                        </p>
+                      )}
                     </div>
                     <div>
                       <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Phone</label>
-                      <input name="phone" value={formData.phone} onChange={handleChange} required type="tel" className={inputClass} placeholder="Your phone" />
+                      <input
+                        name="phone"
+                        value={formData.phone}
+                        onChange={handleChange}
+                        type="tel"
+                        className={inputClass("phone")}
+                        placeholder="Your phone"
+                        maxLength={10}
+                      />
+                      {errors.phone && (
+                        <p className="mt-1 text-xs text-red-500 flex items-center gap-1">
+                          <span>⚠</span> {errors.phone}
+                        </p>
+                      )}
                     </div>
                   </div>
+
                   <div>
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Email</label>
-                    <input name="email" value={formData.email} onChange={handleChange} type="email" className={inputClass} placeholder="Your email" />
+                    <input
+                      name="email"
+                      value={formData.email}
+                      onChange={handleChange}
+                      type="email"
+                      className={inputClass("email")}
+                      placeholder="Your email"
+                    />
+                    {errors.email && (
+                      <p className="mt-1 text-xs text-red-500 flex items-center gap-1">
+                        <span>⚠</span> {errors.email}
+                      </p>
+                    )}
                   </div>
+
                   <div>
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Project Type</label>
-                    <select name="projectType" value={formData.projectType} onChange={handleChange} className={inputClass}>
+                    <select name="projectType" value={formData.projectType} onChange={handleChange} className={inputClass("projectType")}>
                       <option>Residential</option>
                       <option>Commercial</option>
                       <option>Industrial</option>
                       <option>Agricultural</option>
                     </select>
                   </div>
+
                   <div>
                     <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Message</label>
-                    <textarea name="message" value={formData.message} onChange={handleChange} rows={4} className={inputClass + " resize-none"} placeholder="Tell us about your project..." />
+                    <textarea
+                      name="message"
+                      value={formData.message}
+                      onChange={handleChange}
+                      rows={4}
+                      className={inputClass("message") + " resize-none"}
+                      placeholder="Tell us about your project..."
+                    />
                   </div>
-                  <button type="submit" className="w-full rounded-xl py-3.5 text-sm font-semibold gradient-solar shadow-solar transition-all hover:shadow-solar-lg hover:scale-[1.02] hover:-translate-y-0.5" style={{ color: "oklch(1 0 0)" }}>
+
+                  <button
+                    type="submit"
+                    className="w-full rounded-xl py-3.5 text-sm font-semibold gradient-solar shadow-solar transition-all hover:shadow-solar-lg hover:scale-[1.02] hover:-translate-y-0.5"
+                    style={{ color: "oklch(1 0 0)" }}
+                  >
                     Send Enquiry
                   </button>
                 </form>

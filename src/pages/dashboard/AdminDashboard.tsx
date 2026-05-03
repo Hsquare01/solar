@@ -12,31 +12,84 @@ type Query = {
   createdAt: string;
 };
 
-type Panel = "queries" | "analytics";
-
 const STATUS_STYLES: Record<string, string> = {
-  new: "bg-yellow-100 text-yellow-700",
-  contacted: "bg-blue-100 text-blue-700",
-  converted: "bg-green-100 text-green-700",
-  closed: "bg-slate-100 text-slate-500",
+  New:       "bg-amber-100 text-amber-700 border border-amber-200",
+  Contacted: "bg-sky-100 text-sky-700 border border-sky-200",
+  Resolved:  "bg-emerald-100 text-emerald-700 border border-emerald-200",
+  Closed:    "bg-slate-100 text-slate-500 border border-slate-200",
 };
 
-const STATUS_OPTIONS = ["new", "contacted", "converted", "closed"];
+const STATUS_DOT: Record<string, string> = {
+  New:       "bg-amber-400",
+  Contacted: "bg-sky-400",
+  Resolved:  "bg-emerald-500",
+  Closed:    "bg-slate-400",
+};
+
+// ── Modal ──────────────────────────────────────────────
+function QueryModal({ query, onClose }: { query: Query; onClose: () => void }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-slate-900 to-slate-800">
+          <div>
+            <p className="text-xs text-slate-400 uppercase tracking-widest font-semibold mb-0.5">Query Detail</p>
+            <h2 className="text-white font-bold text-lg">{query.name}</h2>
+          </div>
+          <button onClick={onClose} className="w-8 h-8 rounded-full bg-white/10 hover:bg-red-500 text-white transition-colors flex items-center justify-center text-sm font-bold">✕</button>
+        </div>
+        <div className="px-6 py-5 space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Phone</p>
+              <a href={`tel:${query.phone}`} className="text-sm font-semibold text-sky-600 hover:underline">{query.phone}</a>
+            </div>
+            <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Project</p>
+              <p className="text-sm font-semibold text-slate-700">{query.projectType}</p>
+            </div>
+            <div className="bg-slate-50 rounded-xl p-3 border border-slate-100 col-span-2">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Email</p>
+              <a href={`mailto:${query.email}`} className="text-sm font-semibold text-sky-600 hover:underline break-all">{query.email}</a>
+            </div>
+            <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Status</p>
+              <span className={`inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-full ${STATUS_STYLES[query.status] ?? "bg-slate-100 text-slate-500"}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[query.status] ?? "bg-slate-400"}`} />
+                {query.status}
+              </span>
+            </div>
+            <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">Date</p>
+              <p className="text-sm font-semibold text-slate-700">{new Date(query.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
+            </div>
+          </div>
+          <div className="bg-amber-50 border border-amber-100 rounded-xl p-4">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-amber-500 mb-2">Message</p>
+            <p className="text-sm text-slate-700 leading-relaxed">{query.message || <span className="italic text-slate-400">No message provided.</span>}</p>
+          </div>
+        </div>
+        <div className="flex gap-3 px-6 pb-5">
+          <a href={`tel:${query.phone}`} className="flex-1 text-center py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-bold transition-colors">📞 Call</a>
+          <a href={`mailto:${query.email}`} className="flex-1 text-center py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition-colors">✉️ Email</a>
+          <button onClick={onClose} className="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold transition-colors">OK</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminDashboard() {
   const [queries, setQueries] = useState<Query[]>([]);
   const [loading, setLoading] = useState(true);
-  const [panel, setPanel] = useState<Panel>("queries");
-  const [search, setSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState("all");
-  const [filterProject, setFilterProject] = useState("all");
+  const [selectedQuery, setSelectedQuery] = useState<Query | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchQueries();
-  }, []);
+  useEffect(() => { fetchQueries(); }, []);
 
   const fetchQueries = async () => {
     try {
@@ -58,9 +111,7 @@ export default function AdminDashboard() {
     setUpdatingId(id);
     try {
       await api.patch(`/queries/${id}`, { status });
-      setQueries((prev) =>
-        prev.map((q) => (q._id === id ? { ...q, status } : q))
-      );
+      setQueries((prev) => prev.map((q) => (q._id === id ? { ...q, status } : q)));
       showToast(`Status updated to "${status}"`);
     } catch {
       showToast("Failed to update status");
@@ -70,335 +121,293 @@ export default function AdminDashboard() {
   };
 
   const deleteQuery = async (id: string) => {
-    if (!window.confirm("Delete this query? This cannot be undone.")) return;
+    if (!window.confirm("Delete this query?")) return;
     try {
       await api.delete(`/queries/${id}`);
       setQueries((prev) => prev.filter((q) => q._id !== id));
+      if (selectedQuery?._id === id) setSelectedQuery(null);
       showToast("Query deleted");
     } catch {
       showToast("Failed to delete query");
     }
   };
 
-  const projectTypes = ["all", ...Array.from(new Set(queries.map((q) => q.projectType).filter(Boolean)))];
-
-  const filtered = queries.filter((q) => {
-    const matchSearch =
-      q.name.toLowerCase().includes(search.toLowerCase()) ||
-      q.email.toLowerCase().includes(search.toLowerCase()) ||
-      q.phone.includes(search);
-    const matchStatus = filterStatus === "all" || q.status === filterStatus;
-    const matchProject = filterProject === "all" || q.projectType === filterProject;
-    return matchSearch && matchStatus && matchProject;
-  });
-
   const stats = {
-    total: queries.length,
-    new: queries.filter((q) => q.status === "new").length,
-    contacted: queries.filter((q) => q.status === "contacted").length,
-    converted: queries.filter((q) => q.status === "converted").length,
+    total:     queries.length,
+    new:       queries.filter((q) => q.status === "New").length,
+    contacted: queries.filter((q) => q.status === "Contacted").length,
+    resolved:  queries.filter((q) => q.status === "Resolved").length,
+    closed:    queries.filter((q) => q.status === "Closed").length,
   };
 
-  const conversionRate = stats.total > 0 ? Math.round((stats.converted / stats.total) * 100) : 0;
+  const conversionRate = stats.total > 0 ? Math.round((stats.resolved / stats.total) * 100) : 0;
 
-  const projectBreakdown = projectTypes
-    .filter((p) => p !== "all")
-    .map((p) => ({
-      name: p,
-      count: queries.filter((q) => q.projectType === p).length,
-    }));
+  const projectBreakdown = Array.from(new Set(queries.map((q) => q.projectType).filter(Boolean))).map((p) => ({
+    name: p,
+    count: queries.filter((q) => q.projectType === p).length,
+  })).sort((a, b) => b.count - a.count);
+
+  const recentQueries = [...queries].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 6);
+
+  const STATUS_OPTIONS = ["New", "Contacted", "Resolved", "Closed"];
 
   return (
-    <div className="min-h-screen flex font-sans bg-slate-100 text-slate-800">
+    <div className="min-h-screen bg-[#f1f5f9] font-sans">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+        .dash-root { font-family: 'DM Sans', sans-serif; }
+        .mono { font-family: 'DM Mono', monospace; }
+        @keyframes slideUp {
+          from { opacity: 0; transform: translateY(16px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeIn {
+          from { opacity: 0; } to { opacity: 1; }
+        }
+        .card-anim { animation: slideUp 0.4s ease both; }
+        .card-anim:nth-child(1) { animation-delay: 0.05s; }
+        .card-anim:nth-child(2) { animation-delay: 0.10s; }
+        .card-anim:nth-child(3) { animation-delay: 0.15s; }
+        .card-anim:nth-child(4) { animation-delay: 0.20s; }
+        .shimmer {
+          background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+          background-size: 200% 100%;
+          animation: shimmer 1.5s infinite;
+        }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+      `}</style>
 
-      {/* ── SIDEBAR ── */}
-      <aside className="w-56 bg-slate-900 flex flex-col shrink-0 min-h-screen">
-        <div className="px-5 py-5 border-b border-white/10">
+      <div className="dash-root p-6 max-w-[1400px] mx-auto space-y-6">
+
+        {/* ── PAGE HEADER ── */}
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 mb-1">Ratandeep Solar · Admin</p>
+            <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
+          </div>
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-amber-400 rounded-lg flex items-center justify-center text-slate-900 text-lg font-bold">☀</div>
-            <div>
-              <div className="text-white text-sm font-bold leading-tight">Ratandeep</div>
-              <div className="text-amber-400 text-[10px] tracking-widest font-semibold">ADMIN PANEL</div>
+            <div className="text-right">
+              <p className="text-xs text-slate-400">Today</p>
+              <p className="text-sm font-semibold text-slate-700 mono">{new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
             </div>
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white font-bold text-sm shadow-lg shadow-amber-200">A</div>
           </div>
         </div>
 
-        <nav className="flex-1 py-4">
-          {([
-            { id: "queries", label: "All Queries", icon: "📋" },
-            { id: "analytics", label: "Analytics", icon: "📊" },
-          ] as { id: Panel; label: string; icon: string }[]).map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setPanel(item.id)}
-              className={`flex items-center gap-3 w-full px-5 py-3 text-sm transition-all border-l-2 ${
-                panel === item.id
-                  ? "text-white bg-amber-400/10 border-amber-400"
-                  : "text-white/50 border-transparent hover:text-white hover:bg-white/5"
-              }`}
-            >
-              <span>{item.icon}</span>
-              {item.label}
-            </button>
+        {/* ── KPI CARDS ── */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            {
+              label: "Total Queries", value: stats.total, sub: "All time",
+              icon: "📋", grad: "from-slate-800 to-slate-700", text: "text-white", subtext: "text-slate-400",
+              valtext: "text-white",
+            },
+            {
+              label: "New Leads", value: stats.new, sub: `${stats.total > 0 ? Math.round((stats.new / stats.total) * 100) : 0}% of total`,
+              icon: "⚡", grad: "from-amber-500 to-yellow-400", text: "text-white", subtext: "text-amber-100",
+              valtext: "text-white",
+            },
+            {
+              label: "Contacted", value: stats.contacted, sub: `${stats.total > 0 ? Math.round((stats.contacted / stats.total) * 100) : 0}% of total`,
+              icon: "📞", grad: "from-sky-600 to-blue-500", text: "text-white", subtext: "text-sky-100",
+              valtext: "text-white",
+            },
+            {
+              label: "Resolved", value: stats.resolved, sub: `${conversionRate}% conversion`,
+              icon: "✅", grad: "from-emerald-600 to-green-500", text: "text-white", subtext: "text-emerald-100",
+              valtext: "text-white",
+            },
+          ].map((s, i) => (
+            <div key={s.label} className={`card-anim bg-gradient-to-br ${s.grad} rounded-2xl p-5 shadow-sm relative overflow-hidden`}
+              style={{ animationDelay: `${i * 0.07}s` }}>
+              {/* Decorative circle */}
+              <div className="absolute -right-4 -top-4 w-20 h-20 rounded-full bg-white/10" />
+              <div className="absolute -right-1 -bottom-6 w-14 h-14 rounded-full bg-white/5" />
+              <div className="relative">
+                <div className="flex items-center justify-between mb-3">
+                  <span className={`text-xs font-bold uppercase tracking-widest ${s.subtext}`}>{s.label}</span>
+                  <span className="text-xl">{s.icon}</span>
+                </div>
+                <div className={`text-4xl font-bold mono ${s.valtext} mb-1`}>{s.value}</div>
+                <div className={`text-xs ${s.subtext}`}>{s.sub}</div>
+              </div>
+            </div>
           ))}
-        </nav>
-
-        <div className="px-5 py-4 border-t border-white/10">
-          <div className="text-xs text-white/30 mb-1">Signed in as</div>
-          <div className="text-xs text-white/60 font-medium">Admin</div>
         </div>
-      </aside>
 
-      {/* ── MAIN ── */}
-      <div className="flex-1 flex flex-col">
+        {/* ── MAIN GRID ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-        {/* Top bar */}
-        <header className="bg-white border-b border-slate-200 px-7 h-14 flex items-center justify-between shrink-0">
-          <h1 className="font-bold text-base text-slate-800">
-            {panel === "queries" ? "All Queries" : "Analytics"}
-          </h1>
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold bg-red-100 text-red-600 px-3 py-1 rounded-full">Admin</span>
-            <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-white text-xs font-bold">A</div>
-          </div>
-        </header>
-
-        <div className="flex-1 p-7 overflow-y-auto">
-
-          {/* ── STATS (always visible) ── */}
-          <div className="grid grid-cols-4 gap-4 mb-6">
-            {[
-              { label: "Total Queries", value: stats.total, accent: "bg-slate-400", icon: "📋", bg: "bg-slate-50" },
-              { label: "New Leads", value: stats.new, accent: "bg-yellow-400", icon: "🆕", bg: "bg-yellow-50" },
-              { label: "Contacted", value: stats.contacted, accent: "bg-blue-400", icon: "📞", bg: "bg-blue-50" },
-              { label: "Converted", value: stats.converted, accent: "bg-green-500", icon: "✅", bg: "bg-green-50" },
-            ].map((s) => (
-              <div key={s.label} className="bg-white rounded-xl border border-slate-200 p-5 relative overflow-hidden">
-                <div className={`absolute top-0 left-0 right-0 h-0.5 ${s.accent}`} />
-                <div className={`absolute right-4 top-4 w-8 h-8 rounded-lg ${s.bg} flex items-center justify-center text-sm`}>{s.icon}</div>
-                <div className="text-xs text-slate-400 font-medium uppercase tracking-wide mb-2">{s.label}</div>
-                <div className="text-3xl font-bold text-slate-800">{s.value}</div>
+          {/* Recent Queries — takes 2 cols */}
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+              <div>
+                <h2 className="font-bold text-slate-800">Recent Queries</h2>
+                <p className="text-xs text-slate-400 mt-0.5">Latest {recentQueries.length} enquiries received</p>
               </div>
-            ))}
+              <span className="text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1.5 rounded-full border border-amber-100">
+                View all →
+              </span>
+            </div>
+
+            {loading ? (
+              <div className="p-6 space-y-3">
+                {[...Array(5)].map((_, i) => (
+                  <div key={i} className="h-12 rounded-xl shimmer" />
+                ))}
+              </div>
+            ) : recentQueries.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-slate-300">
+                <span className="text-4xl mb-3">📭</span>
+                <p className="text-sm font-medium">No queries yet</p>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-50">
+                {recentQueries.map((q) => (
+                  <div
+                    key={q._id}
+                    className="flex items-center gap-4 px-6 py-3.5 hover:bg-slate-50 transition-colors cursor-pointer group"
+                    onClick={() => setSelectedQuery(q)}
+                  >
+                    {/* Avatar */}
+                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-700 to-slate-600 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                      {q.name.charAt(0).toUpperCase()}
+                    </div>
+
+                    {/* Info */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-slate-800 truncate">{q.name}</p>
+                        <span className="text-[10px] px-1.5 py-0.5 bg-slate-100 text-slate-500 rounded font-medium shrink-0">{q.projectType}</span>
+                      </div>
+                      <p className="text-xs text-slate-400 truncate">{q.phone} · {q.email}</p>
+                    </div>
+
+                    {/* Status */}
+                    <span className={`shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full ${STATUS_STYLES[q.status] ?? "bg-slate-100 text-slate-500"}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[q.status] ?? "bg-slate-400"}`} />
+                      {q.status}
+                    </span>
+
+                    {/* Date */}
+                    <p className="shrink-0 text-xs text-slate-400 mono w-20 text-right">
+                      {new Date(q.createdAt).toLocaleDateString("en-IN")}
+                    </p>
+
+                    {/* Actions — appear on hover */}
+                    <div className="shrink-0 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                      <select
+                        value={q.status}
+                        disabled={updatingId === q._id}
+                        onChange={(e) => updateStatus(q._id, e.target.value)}
+                        className="text-[11px] border border-slate-200 rounded-lg px-1.5 py-1 outline-none bg-white text-slate-600 cursor-pointer"
+                      >
+                        {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                      <button
+                        onClick={() => deleteQuery(q._id)}
+                        className="text-[11px] px-2 py-1 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 transition-colors font-medium"
+                      >
+                        Del
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* ══ QUERIES PANEL ══ */}
-          {panel === "queries" && (
-            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          {/* Right column */}
+          <div className="space-y-5">
 
-              {/* Filters bar */}
-              <div className="flex items-center gap-3 px-5 py-4 border-b border-slate-100 flex-wrap">
-                <input
-                  type="text"
-                  placeholder="Search name, email, phone…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="flex-1 min-w-[180px] px-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:border-amber-400 transition-colors"
+            {/* Conversion Rate */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <p className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-4">Conversion Rate</p>
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-4xl font-bold mono text-slate-900">{conversionRate}%</span>
+                <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${conversionRate >= 50 ? "bg-emerald-100 text-emerald-700" : conversionRate >= 25 ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-600"}`}>
+                  {conversionRate >= 50 ? "🔥 Strong" : conversionRate >= 25 ? "📈 Growing" : "🌱 Early"}
+                </span>
+              </div>
+              <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+                <div
+                  className="h-3 rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600 transition-all duration-700"
+                  style={{ width: `${conversionRate}%` }}
                 />
-                <select
-                  value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
-                  className="text-sm px-3 py-2 border border-slate-200 rounded-lg outline-none text-slate-600"
-                >
-                  <option value="all">All Status</option>
-                  {STATUS_OPTIONS.map((s) => (
-                    <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
-                  ))}
-                </select>
-                <select
-                  value={filterProject}
-                  onChange={(e) => setFilterProject(e.target.value)}
-                  className="text-sm px-3 py-2 border border-slate-200 rounded-lg outline-none text-slate-600"
-                >
-                  {projectTypes.map((p) => (
-                    <option key={p} value={p}>{p === "all" ? "All Projects" : p}</option>
-                  ))}
-                </select>
-                <span className="text-xs text-slate-400 ml-auto">{filtered.length} results</span>
               </div>
+              <p className="text-xs text-slate-400 mt-2">{stats.resolved} resolved of {stats.total} total</p>
+            </div>
 
-              {/* Table */}
-              {loading ? (
-                <div className="flex items-center justify-center py-20 text-slate-400 text-sm">Loading queries…</div>
-              ) : filtered.length === 0 ? (
-                <div className="flex items-center justify-center py-20 text-slate-400 text-sm">No queries found</div>
+            {/* Status Breakdown */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <p className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-4">Pipeline Status</p>
+              <div className="space-y-3">
+                {[
+                  { label: "New",       count: stats.new,       color: "bg-amber-400",   track: "bg-amber-100" },
+                  { label: "Contacted", count: stats.contacted, color: "bg-sky-500",     track: "bg-sky-100" },
+                  { label: "Resolved",  count: stats.resolved,  color: "bg-emerald-500", track: "bg-emerald-100" },
+                  { label: "Closed",    count: stats.closed,    color: "bg-slate-400",   track: "bg-slate-100" },
+                ].map((item) => (
+                  <div key={item.label}>
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="flex items-center gap-2">
+                        <div className={`w-2 h-2 rounded-full ${item.color}`} />
+                        <span className="text-xs font-semibold text-slate-600">{item.label}</span>
+                      </div>
+                      <span className="text-xs font-bold mono text-slate-700">{item.count}</span>
+                    </div>
+                    <div className={`w-full ${item.track} rounded-full h-1.5 overflow-hidden`}>
+                      <div
+                        className={`${item.color} h-1.5 rounded-full transition-all duration-700`}
+                        style={{ width: stats.total > 0 ? `${(item.count / stats.total) * 100}%` : "0%" }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Project Breakdown */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <p className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-4">By Project Type</p>
+              {projectBreakdown.length === 0 ? (
+                <p className="text-xs text-slate-300 text-center py-4">No data yet</p>
               ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="bg-slate-50 text-xs text-slate-400 uppercase tracking-wide">
-                      <th className="px-5 py-3 text-left font-medium">Name</th>
-                      <th className="px-5 py-3 text-left font-medium">Phone</th>
-                      <th className="px-5 py-3 text-left font-medium">Email</th>
-                      <th className="px-5 py-3 text-left font-medium">Project</th>
-                      <th className="px-5 py-3 text-left font-medium">Status</th>
-                      <th className="px-5 py-3 text-left font-medium">Date</th>
-                      <th className="px-5 py-3 text-left font-medium">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filtered.map((q) => (
-                      <>
-                        <tr
-                          key={q._id}
-                          className="hover:bg-slate-50 transition-colors cursor-pointer"
-                          onClick={() => setExpandedId(expandedId === q._id ? null : q._id)}
-                        >
-                          <td className="px-5 py-3 font-medium">{q.name}</td>
-                          <td className="px-5 py-3 text-slate-500">{q.phone}</td>
-                          <td className="px-5 py-3 text-slate-500">{q.email}</td>
-                          <td className="px-5 py-3">
-                            <span className="text-xs px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md font-medium">{q.projectType}</span>
-                          </td>
-                          <td className="px-5 py-3" onClick={(e) => e.stopPropagation()}>
-                            <select
-                              value={q.status}
-                              disabled={updatingId === q._id}
-                              onChange={(e) => updateStatus(q._id, e.target.value)}
-                              className={`text-xs font-semibold px-2 py-1 rounded-md border-0 outline-none cursor-pointer ${STATUS_STYLES[q.status] ?? "bg-slate-100 text-slate-500"}`}
-                            >
-                              {STATUS_OPTIONS.map((s) => (
-                                <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
-                              ))}
-                            </select>
-                          </td>
-                          <td className="px-5 py-3 text-slate-400 text-xs">{new Date(q.createdAt).toLocaleDateString("en-IN")}</td>
-                          <td className="px-5 py-3" onClick={(e) => e.stopPropagation()}>
-                            <div className="flex items-center gap-2">
-                              <a
-                                href={`tel:${q.phone}`}
-                                className="text-xs px-2.5 py-1 rounded-md bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors font-medium"
-                              >
-                                Call
-                              </a>
-                              <a
-                                href={`mailto:${q.email}`}
-                                className="text-xs px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors font-medium"
-                              >
-                                Email
-                              </a>
-                              <button
-                                onClick={() => deleteQuery(q._id)}
-                                className="text-xs px-2.5 py-1 rounded-md bg-red-50 text-red-500 hover:bg-red-100 transition-colors font-medium"
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-
-                        {/* Expanded message row */}
-                        {expandedId === q._id && (
-                          <tr key={`${q._id}-expanded`} className="bg-amber-50">
-                            <td colSpan={7} className="px-5 py-3">
-                              <div className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-1">Message</div>
-                              <div className="text-sm text-slate-700">{q.message || "No message provided."}</div>
-                            </td>
-                          </tr>
-                        )}
-                      </>
-                    ))}
-                  </tbody>
-                </table>
+                <div className="space-y-2.5">
+                  {projectBreakdown.map((p, i) => {
+                    const pct = stats.total > 0 ? Math.round((p.count / stats.total) * 100) : 0;
+                    const colors = ["bg-amber-500", "bg-sky-500", "bg-violet-500", "bg-rose-500", "bg-teal-500"];
+                    return (
+                      <div key={p.name} className="flex items-center gap-3">
+                        <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${colors[i % colors.length]}`} />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-xs font-semibold text-slate-600 truncate">{p.name}</span>
+                            <span className="text-xs mono text-slate-400 ml-2">{p.count}</span>
+                          </div>
+                          <div className="w-full bg-slate-100 rounded-full h-1 overflow-hidden">
+                            <div className={`${colors[i % colors.length]} h-1 rounded-full`} style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-bold text-slate-400 mono shrink-0 w-8 text-right">{pct}%</span>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
-          )}
-
-          {/* ══ ANALYTICS PANEL ══ */}
-          {panel === "analytics" && (
-            <div className="space-y-5">
-              {/* Conversion rate */}
-              <div className="bg-white rounded-xl border border-slate-200 p-6">
-                <div className="text-xs text-slate-400 uppercase tracking-wide font-medium mb-3">Conversion Rate</div>
-                <div className="flex items-end gap-3 mb-3">
-                  <div className="text-4xl font-bold text-slate-800">{conversionRate}%</div>
-                  <div className="text-sm text-slate-400 mb-1">{stats.converted} of {stats.total} queries converted</div>
-                </div>
-                <div className="w-full bg-slate-100 rounded-full h-2">
-                  <div
-                    className="bg-green-500 h-2 rounded-full transition-all"
-                    style={{ width: `${conversionRate}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Status breakdown */}
-              <div className="bg-white rounded-xl border border-slate-200 p-6">
-                <div className="text-xs text-slate-400 uppercase tracking-wide font-medium mb-4">Status Breakdown</div>
-                <div className="space-y-3">
-                  {[
-                    { label: "New", count: stats.new, color: "bg-yellow-400" },
-                    { label: "Contacted", count: stats.contacted, color: "bg-blue-400" },
-                    { label: "Converted", count: stats.converted, color: "bg-green-500" },
-                    { label: "Closed", count: queries.filter((q) => q.status === "closed").length, color: "bg-slate-300" },
-                  ].map((item) => (
-                    <div key={item.label}>
-                      <div className="flex justify-between text-sm mb-1">
-                        <span className="text-slate-600 font-medium">{item.label}</span>
-                        <span className="text-slate-400">{item.count}</span>
-                      </div>
-                      <div className="w-full bg-slate-100 rounded-full h-1.5">
-                        <div
-                          className={`${item.color} h-1.5 rounded-full transition-all`}
-                          style={{ width: stats.total > 0 ? `${(item.count / stats.total) * 100}%` : "0%" }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Project type breakdown */}
-              <div className="bg-white rounded-xl border border-slate-200 p-6">
-                <div className="text-xs text-slate-400 uppercase tracking-wide font-medium mb-4">Queries by Project Type</div>
-                <div className="space-y-3">
-                  {projectBreakdown.map((p) => (
-                    <div key={p.name}>
-                      <div className="flex justify-between text-sm mb-1">
-                        <span className="text-slate-600 font-medium">{p.name}</span>
-                        <span className="text-slate-400">{p.count}</span>
-                      </div>
-                      <div className="w-full bg-slate-100 rounded-full h-1.5">
-                        <div
-                          className="bg-amber-400 h-1.5 rounded-full transition-all"
-                          style={{ width: stats.total > 0 ? `${(p.count / stats.total) * 100}%` : "0%" }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Recent 5 queries */}
-              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-100">
-                  <div className="text-xs text-slate-400 uppercase tracking-wide font-medium">Most Recent Queries</div>
-                </div>
-                <table className="w-full text-sm">
-                  <tbody className="divide-y divide-slate-100">
-                    {queries.slice(0, 5).map((q) => (
-                      <tr key={q._id} className="hover:bg-slate-50">
-                        <td className="px-5 py-3 font-medium">{q.name}</td>
-                        <td className="px-5 py-3 text-slate-400 text-xs">{q.projectType}</td>
-                        <td className="px-5 py-3">
-                          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${STATUS_STYLES[q.status] ?? "bg-slate-100 text-slate-500"}`}>
-                            {q.status}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3 text-slate-400 text-xs">{new Date(q.createdAt).toLocaleDateString("en-IN")}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+          </div>
         </div>
       </div>
 
-      {/* ── TOAST ── */}
+      {/* Modal */}
+      {selectedQuery && <QueryModal query={selectedQuery} onClose={() => setSelectedQuery(null)} />}
+
+      {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 z-50">
-          <span className="text-green-400">✓</span> {toast}
+        <div className="fixed bottom-6 right-6 bg-slate-900 text-white text-sm font-semibold px-5 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 z-50" style={{ animation: "slideUp 0.3s ease" }}>
+          <span className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center text-[11px]">✓</span>
+          {toast}
         </div>
       )}
     </div>

@@ -82,10 +82,25 @@ function App() {
               </PublicLayout>
             }
           />
+            <Route
+            path="/login"
+            element={
+              <PublicLayout>
+                <Login />
+              </PublicLayout>
+            }
+          />  <Route
+            path="/register"
+            element={
+              <PublicLayout>
+                <Register />
+              </PublicLayout>
+            }
+          />
 
           {/* ───── AUTH ROUTES (no header/footer) ───── */}
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
+          {/* <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} /> */}
 
           {/* ───── ADMIN ROUTES ───── */}
           <Route
