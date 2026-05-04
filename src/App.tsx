@@ -22,6 +22,7 @@ import UserOverview from "./pages/user/UserOverview";
 import UserEarnings from "./pages/user/UserEarning";
 import UserProfile from "./pages/user/UserProfile";
 import UserReferrals from "./pages/user/UserReferrals";
+import ForgetPassword from "./pages/auth/ForgetPassword";
 
 // ✅ PUBLIC LAYOUT (Header + Footer + WhatsApp)
 function PublicLayout({ children }: { children: React.ReactNode }) {
@@ -94,6 +95,14 @@ function App() {
             element={
               <PublicLayout>
                 <Register />
+              </PublicLayout>
+            }
+            />
+           <Route
+            path="/forgot-password"
+            element={
+              <PublicLayout>
+                <ForgetPassword />
               </PublicLayout>
             }
           />
