@@ -18,6 +18,7 @@ import AdminAnalytics from "./pages/admin/AdminAnalytics";
 import AdminQueries from "./pages/admin/AdminQueries";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminUsers from "./pages/admin/AdminUsers";
+import AdminPayment from "./pages/admin/AdminPayment"; // ← NEW
 import UserOverview from "./pages/user/UserOverview";
 import UserEarnings from "./pages/user/UserEarning";
 import UserProfile from "./pages/user/UserProfile";
@@ -43,73 +44,14 @@ function App() {
         <Routes>
 
           {/* ───── PUBLIC ROUTES ───── */}
-          <Route
-            path="/"
-            element={
-              <PublicLayout>
-                <Home />
-              </PublicLayout>
-            }
-          />
-          <Route
-            path="/services"
-            element={
-              <PublicLayout>
-                <Service />
-              </PublicLayout>
-            }
-          />
-          <Route
-            path="/projects"
-            element={
-              <PublicLayout>
-                <Projects />
-              </PublicLayout>
-            }
-          />
-          <Route
-            path="/about"
-            element={
-              <PublicLayout>
-                <About />
-              </PublicLayout>
-            }
-          />
-          <Route
-            path="/contact"
-            element={
-              <PublicLayout>
-                <Contact />
-              </PublicLayout>
-            }
-          />
-            <Route
-            path="/login"
-            element={
-              <PublicLayout>
-                <Login />
-              </PublicLayout>
-            }
-          />  <Route
-            path="/register"
-            element={
-              <PublicLayout>
-                <Register />
-              </PublicLayout>
-            }
-            />
-           <Route
-            path="/forgot-password"
-            element={
-              <PublicLayout>
-                <ForgetPassword />
-              </PublicLayout>
-            }
-          />
-
-          {/* ───── AUTH ROUTES (no header/footer) ───── */}
-          {/* <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} /> */}
+          <Route path="/" element={<PublicLayout><Home /></PublicLayout>} />
+          <Route path="/services" element={<PublicLayout><Service /></PublicLayout>} />
+          <Route path="/projects" element={<PublicLayout><Projects /></PublicLayout>} />
+          <Route path="/about" element={<PublicLayout><About /></PublicLayout>} />
+          <Route path="/contact" element={<PublicLayout><Contact /></PublicLayout>} />
+          <Route path="/login" element={<PublicLayout><Login /></PublicLayout>} />
+          <Route path="/register" element={<PublicLayout><Register /></PublicLayout>} />
+          <Route path="/forgot-password" element={<PublicLayout><ForgetPassword /></PublicLayout>} />
 
           {/* ───── ADMIN ROUTES ───── */}
           <Route
@@ -123,6 +65,7 @@ function App() {
             <Route index element={<AdminOverview />} />
             <Route path="queries" element={<AdminQueries />} />
             <Route path="analytics" element={<AdminAnalytics />} />
+            <Route path="payments" element={<AdminPayment />} />  {/* ← NEW */}
             <Route path="users" element={<AdminUsers />} />
             <Route path="settings" element={<AdminSettings />} />
           </Route>
@@ -147,9 +90,7 @@ function App() {
             path="*"
             element={
               <PublicLayout>
-                <h1 className="text-center mt-20 text-3xl">
-                  404 - Page Not Found
-                </h1>
+                <h1 className="text-center mt-20 text-3xl">404 - Page Not Found</h1>
               </PublicLayout>
             }
           />

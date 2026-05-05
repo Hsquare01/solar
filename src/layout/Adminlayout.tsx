@@ -3,11 +3,12 @@ import { Outlet, useNavigate, useLocation, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 const NAV_ITEMS = [
-  { path: "/admin", label: "Dashboard", icon: "⊞", exact: true },
-  { path: "/admin/queries", label: "All Queries", icon: "📋" },
-  { path: "/admin/analytics", label: "Analytics", icon: "📊" },
-  { path: "/admin/users", label: "Users", icon: "👥" },
-  { path: "/admin/settings", label: "Settings", icon: "⚙️" },
+  { path: "/admin",           label: "Dashboard",   icon: "⊞",  exact: true },
+  { path: "/admin/queries",   label: "All Queries", icon: "📋" },
+  { path: "/admin/analytics", label: "Analytics",   icon: "📊" },
+  { path: "/admin/payments",  label: "Payments",    icon: "💳" },  // ← NEW
+  { path: "/admin/users",     label: "Users",       icon: "👥" },
+  { path: "/admin/settings",  label: "Settings",    icon: "⚙️" },
 ];
 
 export default function AdminLayout() {
