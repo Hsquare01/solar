@@ -64,9 +64,9 @@ function ViewUserModal({ user, onClose }: { user: User; onClose: () => void }) {
         <div className="p-6 overflow-y-auto max-h-[calc(90vh-100px)]">
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2"><h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">Basic Information</h3></div>
-            <Field label="Full Name"     value={user.name} />
+            <Field label="Full Name" value={user.name} />
             <Field label="Email Address" value={user.email} />
-            <Field label="Phone Number"  value={user.phone || "—"} />
+            <Field label="Phone Number" value={user.phone || "—"} />
             <div className="space-y-1">
               <p className="text-xs font-medium text-slate-400">Role</p>
               <span className={`inline-block text-xs font-bold px-3 py-1 rounded-full capitalize ${user.role === "admin" ? "bg-red-100 text-red-600 border border-red-200" : "bg-amber-100 text-amber-700 border border-amber-200"}`}>{user.role}</span>
@@ -97,7 +97,7 @@ function ViewUserModal({ user, onClose }: { user: User; onClose: () => void }) {
               <p className="text-xs font-medium text-slate-400">Total Referrals</p>
               <p className="text-sm font-bold text-slate-800">
                 {user.totalLeads
-                  ? <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 px-3 py-1 rounded-lg border border-amber-200">👥 {user.totalLeads}</span>
+                  ? <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 px-3 py-1 rounded-lg border border-amber-200">👥 {user.totalLeads ?? (user as any).referrals ?? 0}</span>
                   : "0"}
               </p>
             </div>
@@ -116,7 +116,7 @@ function ViewUserModal({ user, onClose }: { user: User; onClose: () => void }) {
             <div className="space-y-1">
               <p className="text-xs font-medium text-slate-400">Created At</p>
               <p className="text-sm font-semibold text-slate-800">
-                {new Date(user.createdAt).toLocaleDateString("en-IN", { day:"numeric", month:"long", year:"numeric" })}
+                {new Date(user.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
               </p>
             </div>
           </div>
@@ -156,7 +156,7 @@ function UserRow({
 
   const ROLE_STYLE: Record<string, string> = {
     admin: "bg-red-100 text-red-600 border border-red-200",
-    user:  "bg-amber-100 text-amber-700 border border-amber-200",
+    user: "bg-amber-100 text-amber-700 border border-amber-200",
   };
 
   return (
@@ -208,7 +208,7 @@ function UserRow({
           {node.totalEarnings ? <span className="text-emerald-600">₹{node.totalEarnings.toLocaleString("en-IN")}</span> : "—"}
         </td>
         <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap">
-          {new Date(node.createdAt).toLocaleDateString("en-IN", { day:"numeric", month:"short", year:"numeric" })}
+          {new Date(node.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
         </td>
         <td className="px-4 py-3">
           <div className="flex items-center gap-1.5">
@@ -227,15 +227,17 @@ function UserRow({
 
 // ── Main component ─────────────────────────────────────
 export default function AdminUsers() {
-  const [users,        setUsers]        = useState<User[]>([]);
-  const [loading,      setLoading]      = useState(true);
-  const [search,       setSearch]       = useState("");
-  const [viewMode,     setViewMode]     = useState<"tree" | "flat">("flat");
-  const [currentPage,  setCurrentPage]  = useState(1);
-  const [limit,        setLimit]        = useState(10);
-  const [meta,         setMeta]         = useState<Meta>({ total: 0, page: 1, limit: 10, totalPages: 1 });
+  const [users, setUsers] = useState<User[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = useState<"tree" | "flat">("flat");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [meta, setMeta] = useState<Meta>({ total: 0, page: 1, limit: 10, totalPages: 1 });
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const { toast, showToast } = useToast();
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
 
   const fetchUsers = async (page: number, perPage: number) => {
     setLoading(true);
@@ -269,15 +271,25 @@ export default function AdminUsers() {
     setLimit(newLimit);
   };
 
-  const deleteUser = async (id: string) => {
-    if (!window.confirm("Delete this user? This cannot be undone.")) return;
+  const handleDeleteClick = (id: string) => {
+    setSelectedUserId(id);
+    setIsDeleteModalOpen(true);
+  };
+
+
+  const confirmDelete = async () => {
+    if (!selectedUserId) return;
+
     try {
-      await api.delete(`/user/${id}`);
-      setUsers((prev) => prev.filter((u) => u._id !== id));
+      await api.delete(`/user/${selectedUserId}`);
+      setUsers((prev) => prev.filter((u) => u._id !== selectedUserId));
       setMeta((prev) => ({ ...prev, total: Math.max(prev.total - 1, 0) }));
       showToast("User deleted successfully");
     } catch {
       showToast("Failed to delete user");
+    } finally {
+      setIsDeleteModalOpen(false);
+      setSelectedUserId(null);
     }
   };
 
@@ -290,8 +302,8 @@ export default function AdminUsers() {
 
   const tree = buildTree(search ? filtered : users);
 
-  const totalEarnings  = users.reduce((s, u) => s + (u.totalEarnings ?? 0), 0);
-  const totalReferrals = users.reduce((s, u) => s + (u.totalLeads    ?? 0), 0);
+  const totalEarnings = users.reduce((s, u) => s + (u.totalEarnings ?? 0), 0);
+  const totalReferrals = users.reduce((s, u) => s + (u.totalLeads ?? 0), 0);
 
   return (
     <>
@@ -300,9 +312,9 @@ export default function AdminUsers() {
         {/* Summary cards */}
         <div className="grid grid-cols-3 gap-4">
           {[
-            { label:"Total Users",    value: meta.total,                                    icon:"👥", color:"from-slate-800 to-slate-700"   },
-            { label:"Total Referrals",value: totalReferrals,                                icon:"🔗", color:"from-amber-500 to-yellow-400"  },
-            { label:"Total Earnings", value:`₹${totalEarnings.toLocaleString("en-IN")}`,   icon:"💰", color:"from-emerald-600 to-green-500" },
+            { label: "Total Users", value: meta.total, icon: "👥", color: "from-slate-800 to-slate-700" },
+            { label: "Total Referrals", value: totalReferrals, icon: "🔗", color: "from-amber-500 to-yellow-400" },
+            { label: "Total Earnings", value: `₹${totalEarnings.toLocaleString("en-IN")}`, icon: "💰", color: "from-emerald-600 to-green-500" },
           ].map((s) => (
             <div key={s.label} className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${s.color} p-5 shadow-sm`}>
               <span className="pointer-events-none absolute -right-3 -top-3 w-16 h-16 rounded-full bg-white/10" />
@@ -328,9 +340,9 @@ export default function AdminUsers() {
               className="flex-1 min-w-[200px] px-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:border-amber-400 transition-colors"
             />
             <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1">
-              {(["flat","tree"] as const).map((mode) => (
+              {(["flat", "tree"] as const).map((mode) => (
                 <button key={mode} onClick={() => setViewMode(mode)}
-                  className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${viewMode===mode ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
+                  className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all ${viewMode === mode ? "bg-white text-slate-800 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
                   {mode === "tree" ? "🌳 Tree" : "📋 Flat"}
                 </button>
               ))}
@@ -372,7 +384,7 @@ export default function AdminUsers() {
                       <UserRow key={node._id} node={node} depth={0}
                         // ✅ Global index accounting for pagination
                         index={(currentPage - 1) * limit + i + 1}
-                        onView={setSelectedUser} onDelete={deleteUser}
+                        onView={setSelectedUser} onDelete={handleDeleteClick}
                       />
                     ))
                   ) : (
@@ -411,12 +423,12 @@ export default function AdminUsers() {
                           {u.totalEarnings ? <span className="text-emerald-600">₹{u.totalEarnings.toLocaleString("en-IN")}</span> : "—"}
                         </td>
                         <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap">
-                          {new Date(u.createdAt).toLocaleDateString("en-IN", { day:"numeric", month:"short", year:"numeric" })}
+                          {new Date(u.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1.5">
                             <button onClick={() => setSelectedUser(u)} className="text-[11px] px-2 py-1 rounded-md bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors font-medium">View</button>
-                            <button onClick={() => deleteUser(u._id)} className="text-[11px] px-2 py-1 rounded-md bg-red-50 text-red-500 hover:bg-red-100 transition-colors font-medium">Delete</button>
+                            <button onClick={() => handleDeleteClick(u._id)} className="text-[11px] px-2 py-1 rounded-md bg-red-50 text-red-500 hover:bg-red-100 transition-colors font-medium">Delete</button>
                           </div>
                         </td>
                       </tr>
@@ -427,6 +439,33 @@ export default function AdminUsers() {
             </div>
           )}
 
+
+          {isDeleteModalOpen && (
+            <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+              <div className="bg-white rounded-xl p-6 w-[350px] shadow-lg">
+                <h2 className="text-lg font-semibold mb-3">Confirm Delete</h2>
+                <p className="text-sm text-gray-600 mb-5">
+                  Are you sure you want to delete this user? This action cannot be undone.
+                </p>
+
+                <div className="flex justify-end gap-3">
+                  <button
+                    onClick={() => setIsDeleteModalOpen(false)}
+                    className="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300"
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    onClick={confirmDelete}
+                    className="px-4 py-2 rounded-lg bg-red-500 text-white hover:bg-red-600"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           {/* ✅ AppPagination component */}
           {!loading && (
             <AppPagination
