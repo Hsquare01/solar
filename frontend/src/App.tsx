@@ -25,6 +25,7 @@ import UserProfile from "./pages/user/UserProfile";
 import UserReferrals from "./pages/user/UserReferrals";
 import ForgetPassword from "./pages/auth/ForgetPassword";
 import ResetPassword from "./pages/auth/ResetPassword";
+import PublicPay from "./pages/public/PublicPay";
 
 // ✅ PUBLIC LAYOUT (Header + Footer + WhatsApp)
 function PublicLayout({ children }: { children: React.ReactNode }) {
@@ -54,6 +55,7 @@ function App() {
           <Route path="/register" element={<PublicLayout><Register /></PublicLayout>} />
           <Route path="/forgot-password" element={<PublicLayout><ForgetPassword /></PublicLayout>} />
           <Route path="/reset-password" element={<PublicLayout><ResetPassword /></PublicLayout>} />
+          <Route path="/pay" element={<PublicPay />} />
 
           {/* ───── ADMIN ROUTES ───── */}
           <Route

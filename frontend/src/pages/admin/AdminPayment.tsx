@@ -791,10 +791,34 @@ function UpiModal({ query, payment, onClose }: { query: Query; payment: PaymentR
                 >
                   {copied ? "✓ Copied!" : "📋 Copy Payment Link"}
                 </button>
+                {(() => {
+                  const publicUrl = `${window.location.origin}/pay?inv=${encodeURIComponent(payment.invoiceNo)}&amount=${amountToPay}&name=${encodeURIComponent(query.name)}`;
+                  const waMsg = encodeURIComponent(
+                    `Hi ${query.name}, here is your invoice payment link from Ratandeep Traders:\n\nInvoice: #${payment.invoiceNo}\nAmount: ₹${amountToPay.toLocaleString("en-IN")}\n\n${publicUrl}\n\nOpen this link on your phone to pay via UPI (GPay/PhonePe/Paytm).`
+                  );
+                  const phone = (query.phone || "").replace(/\D/g, "");
+                  const waHref = phone
+                    ? `https://wa.me/91${phone}?text=${waMsg}`
+                    : `https://wa.me/?text=${waMsg}`;
+                  return (
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="upi-share-whatsapp-btn"
+                      className="w-full text-center py-2.5 rounded-xl bg-green-500 hover:bg-green-600 text-white text-sm font-bold transition-colors flex items-center justify-center gap-2"
+                    >
+                      💬 Share Pay Link via WhatsApp
+                    </a>
+                  );
+                })()}
               </div>
 
               <p className="text-[10px] text-slate-400 text-center leading-relaxed">
-                After payment, ask the customer for their UPI transaction ID and record it as a payment in the &quot;Manage Invoice&quot; tab.
+                Customer can pay by:&nbsp;
+                <strong className="text-slate-600">scanning the QR</strong>,&nbsp;
+                <strong className="text-slate-600">tapping the link</strong> in WhatsApp/email,&nbsp;or via the&nbsp;
+                <strong className="text-slate-600">UPI ID</strong>.
               </p>
             </>
           ) : null}
