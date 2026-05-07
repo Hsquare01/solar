@@ -28,14 +28,24 @@ type PaymentRecord = {
   paid:           boolean;
   paidAt?:        string;
   invoiceNo:      string;
-  gstRate:        number;   // editable, default 8.9
+  gstRate:        number;   // GST percentage
+  gstIncluded:    boolean;  // true for Residential (GST already in amount); false for Commercial/etc.
   projectKw:      number;   // kW capacity
+  perWattPrice?:  number;   // commercial > 23 kW: per-watt rate (₹/W)
 };
 
 // ── Derived ────────────────────────────────────────────
-const remaining  = (r: PaymentRecord) => Math.max(0, r.amount - r.amountPaid);
-const gstAmt     = (r: PaymentRecord) => Math.round(r.amount * (r.gstRate / 100));
-const grandTotal = (r: PaymentRecord) => r.amount + gstAmt(r);
+const remaining  = (r: PaymentRecord) => Math.max(0, grandTotal(r) - r.amountPaid);
+// For GST-included pricing, the project amount IS the customer-facing price; no extra GST.
+// For GST-excluded pricing, GST is added on top.
+const gstAmt = (r: PaymentRecord) =>
+  r.gstIncluded
+    ? Math.round(r.amount - r.amount / (1 + r.gstRate / 100))   // back-calculated for display only
+    : Math.round(r.amount * (r.gstRate / 100));                  // added on top
+const grandTotal = (r: PaymentRecord) =>
+  r.gstIncluded ? r.amount : r.amount + gstAmt(r);
+const subtotalAmt = (r: PaymentRecord) =>
+  r.gstIncluded ? r.amount - gstAmt(r) : r.amount;
 
 const KW_OPTIONS = [0.5,1,1.5,2,3,4,5,6,7,8,9,10,12,15,20,25,30,40,50,75,100,150,200,250,300,500];
 
@@ -127,14 +137,15 @@ async function buildAndDownloadPDF(query: Query, rec: PaymentRecord, returnBlob 
   doc.text("1",18,tY+19);
   doc.text(`Solar Installation — ${query.projectType}`,30,tY+15);
   doc.setFontSize(7.5); doc.setTextColor(...mid);
-  doc.text(`System capacity: ${rec.projectKw} kW`,30,tY+21);
+  doc.text(`System capacity: ${rec.projectKw} kW${rec.perWattPrice ? ` @ Rs.${rec.perWattPrice}/W` : ""}`,30,tY+21);
   doc.setFontSize(8.5); doc.setTextColor(...dark);
   doc.text(`${rec.projectKw} kW · ${query.projectType}`,118,tY+18);
   doc.setFont("helvetica","bold"); doc.setFontSize(9);
-  doc.text(`Rs.${rec.amount.toLocaleString("en-IN")}`,194,tY+18,{align:"right"});
+  doc.text(`Rs.${subtotalAmt(rec).toLocaleString("en-IN")}`,194,tY+18,{align:"right"});
 
   // ── Totals block ──
   const toY = tY+32;
+  const sub  = subtotalAmt(rec);
   const gst  = gstAmt(rec);
   const gtot = grandTotal(rec);
   const paid = rec.amountPaid;
@@ -142,8 +153,8 @@ async function buildAndDownloadPDF(query: Query, rec: PaymentRecord, returnBlob 
 
   doc.setFillColor(...lght); doc.roundedRect(120,toY,76,48,3,3,"F");
   [
-    ["Subtotal",           `Rs.${rec.amount.toLocaleString("en-IN")}`],
-    [`GST (${rec.gstRate}%)`,`Rs.${gst.toLocaleString("en-IN")}`],
+    ["Subtotal",           `Rs.${sub.toLocaleString("en-IN")}`],
+    [rec.gstIncluded ? `GST (${rec.gstRate}% incl.)` : `GST (${rec.gstRate}%)`, `Rs.${gst.toLocaleString("en-IN")}`],
     ["Grand Total",        `Rs.${gtot.toLocaleString("en-IN")}`],
     ["Amount Paid",        `Rs.${paid.toLocaleString("en-IN")}`],
     ["Balance Due",        `Rs.${rem.toLocaleString("en-IN")}`],
@@ -209,7 +220,8 @@ async function buildAndDownloadPDF(query: Query, rec: PaymentRecord, returnBlob 
 function AmountCell({ rec }: { rec: PaymentRecord }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const pct    = rec.amount > 0 ? Math.min((rec.amountPaid / rec.amount) * 100, 100) : 0;
+  const total  = grandTotal(rec);
+  const pct    = total > 0 ? Math.min((rec.amountPaid / total) * 100, 100) : 0;
   const rem    = remaining(rec);
   const full   = pct >= 100;
   const barClr = full
@@ -230,7 +242,7 @@ function AmountCell({ rec }: { rec: PaymentRecord }) {
     <div ref={ref} className="relative min-w-[170px]">
       <button onClick={() => setOpen(p => !p)} className="text-left w-full group focus:outline-none">
         <p className="text-base font-black text-slate-800 leading-none tracking-tight tabular-nums">
-          Rs.{rec.amount.toLocaleString("en-IN")}
+          Rs.{total.toLocaleString("en-IN")}
         </p>
 
         <div className="flex items-center gap-1.5 mt-2 flex-wrap">
@@ -269,7 +281,7 @@ function AmountCell({ rec }: { rec: PaymentRecord }) {
             {/* 3-row summary — no overflow */}
             <div className="rounded-xl border border-slate-100 overflow-hidden divide-y divide-slate-100">
               {[
-                { label:"Total", val:`₹${rec.amount.toLocaleString("en-IN")}`,          lclr:"text-slate-500",   vclr:"text-slate-800",   bg:"bg-slate-50" },
+                { label:"Total", val:`₹${total.toLocaleString("en-IN")}`,           lclr:"text-slate-500",   vclr:"text-slate-800",   bg:"bg-slate-50" },
                 { label:"Paid",  val:`₹${rec.amountPaid.toLocaleString("en-IN")}`,      lclr:"text-emerald-600", vclr:"text-emerald-700", bg:"bg-emerald-50" },
                 { label:"Due",   val: rem>0 ? `₹${rem.toLocaleString("en-IN")}` : "—", lclr: rem>0?"text-amber-600":"text-slate-400", vclr: rem>0?"text-amber-700":"text-slate-300", bg: rem>0?"bg-amber-50":"bg-slate-50" },
               ].map(c=>(
@@ -347,18 +359,33 @@ function InvoiceModal({
 }) {
   // Tabs: "setup" = set amount/gst/kW | "payment" = add partial payment
   const [tab, setTab]           = useState<"setup"|"payment">(existing ? "payment" : "setup");
+  // Default GST-included for Residential, excluded for everything else
+  const isResidential = query.projectType.toLowerCase() === "residential";
+  const defaultGstIncluded = isResidential;
+  const [gstIncluded, setGstIncluded] = useState<boolean>(existing?.gstIncluded ?? defaultGstIncluded);
   const [amount,  setAmount]    = useState(existing ? String(existing.amount) : "");
   const [gst,     setGst]       = useState(existing ? String(existing.gstRate) : "8.9");
   const [kw,      setKw]        = useState<number>(existing?.projectKw ?? 0);
   const [customKw,setCustomKw]  = useState(existing?.projectKw && !KW_OPTIONS.includes(existing.projectKw) ? String(existing.projectKw) : "");
+  const [perWatt, setPerWatt]   = useState(existing?.perWattPrice ? String(existing.perWattPrice) : "");
   const [partAmt, setPartAmt]   = useState("");
   const [partNote,setPartNote]  = useState("");
 
-  const numAmount = parseFloat(amount) || 0;
-  const numGst    = parseFloat(gst)    || 8.9;
   const finalKw   = customKw ? (parseFloat(customKw)||0) : kw;
-  const gstCalc   = Math.round(numAmount * (numGst/100));
-  const totalCalc = numAmount + gstCalc;
+  // Auto-calculate amount from per-watt price (only for commercial > 23kW)
+  const usePerWatt = !isResidential && finalKw > 23 && perWatt !== "";
+  const calculatedAmount = usePerWatt ? Math.round(parseFloat(perWatt) * finalKw * 1000) : 0;
+  const numAmount = usePerWatt ? calculatedAmount : (parseFloat(amount) || 0);
+  const numGst    = parseFloat(gst)    || 8.9;
+
+  // Compute display values (GST inclusive vs exclusive)
+  const subtotalCalc = gstIncluded
+    ? Math.round(numAmount - numAmount / (1 + numGst / 100))
+    : numAmount;
+  const gstCalc = gstIncluded
+    ? numAmount - subtotalCalc
+    : Math.round(numAmount * (numGst / 100));
+  const totalCalc = gstIncluded ? numAmount : numAmount + gstCalc;
   const rem       = existing ? remaining(existing) : 0;
 
   const handleSetup = () => {
@@ -373,7 +400,9 @@ function InvoiceModal({
       paidAt:         existing?.paidAt,
       invoiceNo,
       gstRate:        numGst,
+      gstIncluded,
       projectKw:      finalKw,
+      perWattPrice:   usePerWatt ? parseFloat(perWatt) : undefined,
     };
     onSave(rec);
   };
@@ -455,38 +484,21 @@ function InvoiceModal({
           {/* ── SETUP TAB ── */}
           {tab === "setup" && (
             <>
-              {/* Project amount */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-2 block">Project Amount (₹)</label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
-                  <input
-                    type="number" min="0" placeholder="0.00"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    className="w-full pl-8 pr-4 py-3 border border-slate-200 rounded-xl outline-none focus:border-amber-400 text-lg font-bold text-slate-800 transition-colors"
-                    autoFocus={!existing}
-                  />
+              {/* Project Type display + GST-mode toggle */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Project Type</p>
+                  <p className="text-sm font-bold text-slate-800">{query.projectType}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">GST Mode</p>
+                  <p className={`text-sm font-bold ${gstIncluded ? "text-emerald-600" : "text-amber-600"}`}>
+                    {gstIncluded ? "Included in price" : "Added on top"}
+                  </p>
                 </div>
               </div>
 
-              {/* GST */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-2 block">
-                  GST Rate (%) <span className="text-slate-300 normal-case font-normal">— default 8.9%</span>
-                </label>
-                <div className="relative">
-                  <input
-                    type="number" min="0" max="100" step="0.1" placeholder="8.9"
-                    value={gst}
-                    onChange={(e) => setGst(e.target.value)}
-                    className="w-full pr-8 pl-4 py-2.5 border border-slate-200 rounded-xl outline-none focus:border-amber-400 text-sm font-bold text-slate-800 transition-colors"
-                  />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-bold">%</span>
-                </div>
-              </div>
-
-              {/* kW selector */}
+              {/* kW selector — first, since per-watt depends on it */}
               <div>
                 <label className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-2 block">
                   Solar System Size ☀️
@@ -498,6 +510,7 @@ function InvoiceModal({
                       if (e.target.value === "custom") { setCustomKw(""); setKw(0); }
                       else { setKw(Number(e.target.value)); setCustomKw(""); }
                     }}
+                    data-testid="invoice-kw-select"
                     className="px-3 py-2.5 border border-slate-200 rounded-xl outline-none focus:border-amber-400 text-sm font-bold text-slate-700 bg-white transition-colors"
                   >
                     <option value="">Select kW</option>
@@ -512,8 +525,8 @@ function InvoiceModal({
                         type="number" min="0" step="0.5" placeholder="e.g. 7.5"
                         value={customKw}
                         onChange={(e) => setCustomKw(e.target.value)}
+                        data-testid="invoice-kw-custom"
                         className="w-full pr-8 pl-3 py-2.5 border border-amber-300 rounded-xl outline-none focus:border-amber-500 text-sm font-bold text-slate-800 transition-colors"
-                        autoFocus
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">kW</span>
                     </div>
@@ -521,24 +534,108 @@ function InvoiceModal({
                 </div>
                 {finalKw > 0 && (
                   <p className="text-xs text-amber-600 font-bold mt-1.5">
-                    ☀️ {finalKw} kW system selected
+                    ☀️ {finalKw} kW selected
+                    {!isResidential && finalKw > 23 && (
+                      <span className="ml-2 text-violet-600">— per-watt pricing enabled</span>
+                    )}
                   </p>
                 )}
+              </div>
+
+              {/* Per-watt input (only commercial+ when kW > 23) */}
+              {!isResidential && finalKw > 23 && (
+                <div className="bg-violet-50 border border-violet-200 rounded-xl p-3 space-y-2">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-violet-600">
+                    💡 Custom per-watt pricing (above 23 kW)
+                  </p>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-violet-400 font-bold">₹</span>
+                    <input
+                      type="number" min="0" step="0.01" placeholder="e.g. 55.00"
+                      value={perWatt}
+                      onChange={(e) => setPerWatt(e.target.value)}
+                      data-testid="invoice-per-watt-input"
+                      className="w-full pl-8 pr-16 py-2.5 border border-violet-300 rounded-xl outline-none focus:border-violet-500 text-base font-bold text-slate-800 transition-colors bg-white"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-violet-500 text-xs font-bold">/ Watt</span>
+                  </div>
+                  {perWatt && finalKw > 0 && (
+                    <p className="text-xs text-slate-700 font-medium">
+                      = ₹{parseFloat(perWatt)} × {finalKw} kW × 1000 W ={" "}
+                      <span className="font-black text-violet-700">
+                        ₹{calculatedAmount.toLocaleString("en-IN")}
+                      </span>
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Project amount (manual entry, hidden when per-watt is active) */}
+              {!usePerWatt && (
+                <div>
+                  <label className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-2 block">
+                    Project {gstIncluded ? "Price (incl. GST)" : "Cost (excl. GST)"} (₹)
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
+                    <input
+                      type="number" min="0" placeholder="0.00"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      data-testid="invoice-amount-input"
+                      className="w-full pl-8 pr-4 py-3 border border-slate-200 rounded-xl outline-none focus:border-amber-400 text-lg font-bold text-slate-800 transition-colors"
+                      autoFocus={!existing}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* GST */}
+              <div>
+                <label className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-2 block">
+                  GST Rate (%)
+                </label>
+                <div className="grid grid-cols-[1fr,auto] gap-2">
+                  <div className="relative">
+                    <input
+                      type="number" min="0" max="100" step="0.1" placeholder="8.9"
+                      value={gst}
+                      onChange={(e) => setGst(e.target.value)}
+                      data-testid="invoice-gst-input"
+                      className="w-full pr-8 pl-4 py-2.5 border border-slate-200 rounded-xl outline-none focus:border-amber-400 text-sm font-bold text-slate-800 transition-colors"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm font-bold">%</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setGstIncluded((p) => !p)}
+                    data-testid="invoice-gst-toggle"
+                    className={`px-3 py-2.5 text-xs font-bold rounded-xl border transition-colors whitespace-nowrap ${
+                      gstIncluded
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
+                        : "bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100"
+                    }`}
+                  >
+                    {gstIncluded ? "incl." : "excl."}
+                  </button>
+                </div>
               </div>
 
               {/* Live breakdown preview */}
               {numAmount > 0 && (
                 <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 space-y-2 text-xs">
-                  <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mb-2">Invoice Preview</p>
+                  <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mb-2">
+                    Invoice Preview {gstIncluded && <span className="text-emerald-600 normal-case">(GST included)</span>}
+                  </p>
                   {[
-                    ["Project Cost",     `₹${numAmount.toLocaleString("en-IN")}`],
-                    [`GST (${numGst}%)`, `₹${gstCalc.toLocaleString("en-IN")}`],
-                    ["Grand Total",      `₹${totalCalc.toLocaleString("en-IN")}`],
-                    ["System Size",      finalKw ? `${finalKw} kW` : "Not set"],
+                    ["Project Cost",     `₹${subtotalCalc.toLocaleString("en-IN")}`],
+                    [`GST (${numGst}%)${gstIncluded ? " incl." : ""}`, `₹${gstCalc.toLocaleString("en-IN")}`],
+                    ["Customer Pays",    `₹${totalCalc.toLocaleString("en-IN")}`],
+                    ["System Size",      finalKw ? `${finalKw} kW${usePerWatt ? ` @ ₹${perWatt}/W` : ""}` : "Not set"],
                   ].map(([l,v]) => (
                     <div key={l} className="flex justify-between">
                       <span className="text-slate-500">{l}</span>
-                      <span className={`font-bold ${l==="Grand Total"?"text-amber-600":"text-slate-700"}`}>{v}</span>
+                      <span className={`font-bold ${l==="Customer Pays"?"text-amber-600":"text-slate-700"}`}>{v}</span>
                     </div>
                   ))}
                 </div>
@@ -549,11 +646,15 @@ function InvoiceModal({
                 <button
                   onClick={handleSetup}
                   disabled={!numAmount || numAmount <= 0}
+                  data-testid="invoice-save-btn"
                   className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-bold transition-colors"
                 >
-                  🧾 Save & Download PDF
+                  💾 Save Project Cost
                 </button>
               </div>
+              <p className="text-[10px] text-slate-400 text-center -mt-1">
+                Invoice PDF will be available via the &quot;⬇ PDF&quot; button after saving.
+              </p>
             </>
           )}
 
@@ -913,7 +1014,15 @@ export default function AdminPayment() {
 
     const saved = localStorage.getItem("rdt_payments_v3");
     if (saved) {
-      try { setPayments(JSON.parse(saved)); } catch { /* ignore */ }
+      try {
+        const parsed = JSON.parse(saved);
+        // Backfill `gstIncluded` flag for older records (default to false = excluded, original behavior)
+        const safe: Record<string, PaymentRecord> = {};
+        Object.entries(parsed).forEach(([id, rec]: [string, any]) => {
+          safe[id] = { ...rec, gstIncluded: rec.gstIncluded ?? false };
+        });
+        setPayments(safe);
+      } catch { /* ignore */ }
     } else {
       // Migrate from old keys
       const oldKey = localStorage.getItem("rdt_payments");
@@ -931,6 +1040,7 @@ export default function AdminPayment() {
               paidAt:         rec.paidAt,
               invoiceNo:      rec.invoiceNo ?? `RDT-${Date.now().toString().slice(-6)}`,
               gstRate:        rec.gstRate ?? 8.9,
+              gstIncluded:    rec.gstIncluded ?? false,
               projectKw:      rec.projectKw ?? 0,
             };
           });
@@ -946,17 +1056,12 @@ export default function AdminPayment() {
     localStorage.setItem("rdt_payments_v3", JSON.stringify(updated));
   };
 
-  // Called when modal saves
-  const handleSave = (query: Query, rec: PaymentRecord, autoDownload: boolean) => {
+  // Called when modal saves — no auto PDF download anymore
+  const handleSave = (query: Query, rec: PaymentRecord) => {
     const updated = { ...payments, [query._id]: rec };
     savePayments(updated);
     setModalQuery(null);
-    if (autoDownload) {
-      buildAndDownloadPDF(query, rec).catch(() => showToast("PDF error"));
-      showToast("Invoice saved & downloaded!");
-    } else {
-      showToast("Payment recorded ✓");
-    }
+    showToast("Saved ✓");
   };
 
   const getStatus = (q: Query) => {
@@ -975,10 +1080,13 @@ export default function AdminPayment() {
     return matchSearch && matchFilter;
   });
 
-  const totalBilled  = Object.values(payments).reduce((s,p) => s + p.amount, 0);
-  const totalPaid    = Object.values(payments).reduce((s,p) => s + p.amountPaid, 0);
-  const totalPending = Object.values(payments).reduce((s,p) => s + remaining(p), 0);
-  const invoiceCount = Object.keys(payments).length;
+  // Total Project Value = potential revenue (sum of all invoices' grand totals)
+  const totalProjectValue = Object.values(payments).reduce((s,p) => s + grandTotal(p), 0);
+  const totalPaid         = Object.values(payments).reduce((s,p) => s + p.amountPaid, 0);
+  const totalPending      = Object.values(payments).reduce((s,p) => s + remaining(p), 0);
+  // "Billed" = invoices where money has actually started coming in
+  const billedCount       = Object.values(payments).filter(p => p.amountPaid > 0).length;
+  const invoiceCount      = Object.keys(payments).length;
 
   const STATUS_PILL: Record<string,string> = {
     paid:    "bg-emerald-100 text-emerald-700 border-emerald-200",
@@ -1005,10 +1113,10 @@ export default function AdminPayment() {
         {/* KPI Cards */}
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
           {[
-            { label:"Total Billed",    value:`Rs.${totalBilled.toLocaleString("en-IN")}`,  icon:"💰", grad:"from-slate-800 to-slate-700",   muted:"text-slate-400"   },
-            { label:"Amount Received", value:`Rs.${totalPaid.toLocaleString("en-IN")}`,    icon:"✅", grad:"from-emerald-600 to-green-500",  muted:"text-emerald-100" },
-            { label:"Pending Balance", value:`Rs.${totalPending.toLocaleString("en-IN")}`, icon:"⏳", grad:"from-amber-500 to-yellow-400",   muted:"text-amber-100"   },
-            { label:"Invoices Issued", value:invoiceCount,                                  icon:"🧾", grad:"from-sky-600 to-blue-500",       muted:"text-sky-100"     },
+            { label:"Total Project Value", value:`Rs.${totalProjectValue.toLocaleString("en-IN")}`,  icon:"💼", grad:"from-slate-800 to-slate-700",   muted:"text-slate-400"   },
+            { label:"Amount Received",     value:`Rs.${totalPaid.toLocaleString("en-IN")}`,    icon:"✅", grad:"from-emerald-600 to-green-500",  muted:"text-emerald-100" },
+            { label:"Pending Balance",     value:`Rs.${totalPending.toLocaleString("en-IN")}`, icon:"⏳", grad:"from-amber-500 to-yellow-400",   muted:"text-amber-100"   },
+            { label:"Billed (paid started)", value:`${billedCount} / ${invoiceCount}`,        icon:"🧾", grad:"from-sky-600 to-blue-500",       muted:"text-sky-100"     },
           ].map((s) => (
             <div key={s.label} className={`kpi-card relative overflow-hidden rounded-2xl bg-gradient-to-br ${s.grad} p-5 shadow-sm`}>
               <span className="pointer-events-none absolute -right-4 -top-4 w-20 h-20 rounded-full bg-white/10" />
@@ -1194,12 +1302,7 @@ export default function AdminPayment() {
         <InvoiceModal
           query={modalQuery}
           existing={payments[modalQuery._id]}
-          onSave={(rec) => {
-            // Determine if this was a setup save (needs PDF download) or payment save
-            const existing = payments[modalQuery._id];
-            const isSetup  = !existing || rec.amount !== existing.amount || rec.gstRate !== existing.gstRate || rec.projectKw !== existing.projectKw;
-            handleSave(modalQuery, rec, isSetup);
-          }}
+          onSave={(rec) => handleSave(modalQuery, rec)}
           onClose={() => setModalQuery(null)}
         />
       )}

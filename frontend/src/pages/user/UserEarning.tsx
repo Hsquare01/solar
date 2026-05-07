@@ -24,31 +24,38 @@ export default function UserEarnings() {
   const { toast, showToast } = useToast();
 
   return (
-    <>
+    <div className="space-y-5 max-w-6xl mx-auto" data-testid="user-earnings-page">
       {/* Summary cards */}
-      <div className="grid grid-cols-2 gap-4 mb-5">
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
-          <div className="text-xs text-slate-400 uppercase tracking-wide font-medium mb-1">Total Earned</div>
-          <div className="text-2xl font-bold text-green-600">₹21,300</div>
-          <div className="text-xs text-slate-400 mt-1">Across 7 conversions</div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 to-green-500 p-5 shadow-sm text-white">
+          <span className="pointer-events-none absolute -right-4 -top-4 w-20 h-20 rounded-full bg-white/10" />
+          <p className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest text-white/70">
+            Total Earned
+          </p>
+          <p className="text-3xl sm:text-4xl font-black tabular-nums mt-1">₹21,300</p>
+          <p className="text-xs text-white/70 mt-1">Across 7 conversions</p>
         </div>
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
-          <div className="text-xs text-slate-400 uppercase tracking-wide font-medium mb-1">Pending Payout</div>
-          <div className="text-2xl font-bold text-amber-600">₹3,700</div>
-          <div className="text-xs text-slate-400 mt-1">5 leads in pipeline</div>
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-500 to-yellow-400 p-5 shadow-sm text-white">
+          <span className="pointer-events-none absolute -right-4 -top-4 w-20 h-20 rounded-full bg-white/10" />
+          <p className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest text-white/70">
+            Pending Payout
+          </p>
+          <p className="text-3xl sm:text-4xl font-black tabular-nums mt-1">₹3,700</p>
+          <p className="text-xs text-white/70 mt-1">5 leads in pipeline</p>
         </div>
       </div>
 
-      {/* Table card */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden mb-4">
-        <div className="flex border-b border-slate-100 px-5">
+      {/* Card */}
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <div className="flex border-b border-slate-100 px-2 sm:px-5">
           {(["history", "pending"] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`py-3 px-4 text-sm font-medium capitalize border-b-2 -mb-px transition-all ${
+              data-testid={`earnings-tab-${t}`}
+              className={`py-3 px-3 sm:px-4 text-xs sm:text-sm font-bold capitalize border-b-2 -mb-px transition-all ${
                 tab === t
-                  ? "border-amber-400 text-amber-700"
+                  ? "border-amber-500 text-amber-700"
                   : "border-transparent text-slate-400 hover:text-slate-600"
               }`}
             >
@@ -57,69 +64,110 @@ export default function UserEarnings() {
           ))}
         </div>
 
+        {/* History */}
         {tab === "history" && (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 text-xs text-slate-400 uppercase tracking-wide">
-                <th className="px-5 py-3 text-left font-medium">Date</th>
-                <th className="px-5 py-3 text-left font-medium">Referral</th>
-                <th className="px-5 py-3 text-left font-medium">Amount</th>
-                <th className="px-5 py-3 text-left font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <>
+            {/* Mobile cards */}
+            <div className="sm:hidden divide-y divide-slate-100">
               {PAYOUTS.map((p, i) => (
-                <tr key={i} className="hover:bg-slate-50">
-                  <td className="px-5 py-3 text-slate-500">{p.date}</td>
-                  <td className="px-5 py-3 font-medium">{p.name}</td>
-                  <td className="px-5 py-3 font-semibold">{p.amount}</td>
-                  <td className="px-5 py-3">
-                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-green-100 text-green-700">
+                <div key={i} className="px-4 py-3 flex items-center justify-between">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm text-slate-800 truncate">{p.name}</p>
+                    <p className="text-[11px] text-slate-400">{p.date}</p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-black text-emerald-600 text-sm">{p.amount}</p>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
                       Paid
                     </span>
-                  </td>
-                </tr>
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+            {/* Desktop table */}
+            <table className="hidden sm:table w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50 text-xs text-slate-400 uppercase tracking-wide">
+                  <th className="px-5 py-3 text-left font-medium">Date</th>
+                  <th className="px-5 py-3 text-left font-medium">Referral</th>
+                  <th className="px-5 py-3 text-left font-medium">Amount</th>
+                  <th className="px-5 py-3 text-left font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {PAYOUTS.map((p, i) => (
+                  <tr key={i} className="hover:bg-slate-50">
+                    <td className="px-5 py-3 text-slate-500">{p.date}</td>
+                    <td className="px-5 py-3 font-medium">{p.name}</td>
+                    <td className="px-5 py-3 font-bold text-emerald-600">{p.amount}</td>
+                    <td className="px-5 py-3">
+                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
+                        Paid
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
         )}
 
+        {/* Pending */}
         {tab === "pending" && (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 text-xs text-slate-400 uppercase tracking-wide">
-                <th className="px-5 py-3 text-left font-medium">Lead</th>
-                <th className="px-5 py-3 text-left font-medium">Date</th>
-                <th className="px-5 py-3 text-left font-medium">Expected</th>
-                <th className="px-5 py-3 text-left font-medium">Stage</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
+          <>
+            <div className="sm:hidden divide-y divide-slate-100">
               {PENDING_LEADS.map((p, i) => (
-                <tr key={i} className="hover:bg-slate-50">
-                  <td className="px-5 py-3 font-medium">{p.name}</td>
-                  <td className="px-5 py-3 text-slate-500">{p.date}</td>
-                  <td className="px-5 py-3 font-semibold">{p.expected}</td>
-                  <td className="px-5 py-3">
-                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-yellow-100 text-yellow-700">
+                <div key={i} className="px-4 py-3 flex items-center justify-between">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm text-slate-800 truncate">{p.name}</p>
+                    <p className="text-[11px] text-slate-400">{p.date}</p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-black text-amber-600 text-sm">{p.expected}</p>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">
                       {p.stage}
                     </span>
-                  </td>
-                </tr>
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+            <table className="hidden sm:table w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50 text-xs text-slate-400 uppercase tracking-wide">
+                  <th className="px-5 py-3 text-left font-medium">Lead</th>
+                  <th className="px-5 py-3 text-left font-medium">Date</th>
+                  <th className="px-5 py-3 text-left font-medium">Expected</th>
+                  <th className="px-5 py-3 text-left font-medium">Stage</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {PENDING_LEADS.map((p, i) => (
+                  <tr key={i} className="hover:bg-slate-50">
+                    <td className="px-5 py-3 font-medium">{p.name}</td>
+                    <td className="px-5 py-3 text-slate-500">{p.date}</td>
+                    <td className="px-5 py-3 font-bold text-amber-600">{p.expected}</td>
+                    <td className="px-5 py-3">
+                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700">
+                        {p.stage}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
         )}
       </div>
 
       <button
         onClick={() => showToast("Withdrawal request submitted! You will be contacted within 24 hours.")}
-        className="w-full py-3 bg-slate-900 text-white rounded-xl font-semibold text-sm hover:bg-slate-700 transition-all"
+        data-testid="request-withdrawal-btn"
+        className="w-full py-3 bg-gradient-to-r from-slate-900 to-slate-800 text-white rounded-2xl font-black text-sm hover:from-slate-800 hover:to-slate-700 transition-all shadow-lg shadow-slate-900/20"
       >
-        Request Withdrawal
+        💸 Request Withdrawal
       </button>
 
       <Toast message={toast} />
-    </>
+    </div>
   );
 }
