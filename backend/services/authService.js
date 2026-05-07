@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { generateReferralCode } = require('../utils/generateCode');
-const { sendEmail, welcomeEmail } = require('../utils/sendEmail');
+const { sendEmail, welcomeEmail, resetPasswordEmail } = require('../utils/sendEmail');
 
 const registerUser = async (userData) => {
   const { name, email, phone, password, role, referredBy } = userData;
@@ -51,4 +51,51 @@ const loginUser = async (email, password) => {
   return { user, token };
 };
 
-module.exports = { registerUser, loginUser };
+// ── Forgot Password ────────────────────────────────────────────────────────────
+// Generates a short-lived JWT, sends reset link via email.
+// Always returns the same response (no email enumeration).
+const forgotPassword = async (email) => {
+  if (!email) throw new Error('Email is required');
+
+  const user = await User.findOne({ email: email.toLowerCase().trim() });
+
+  // Send email only if user exists, but don't leak that fact in the response
+  if (user) {
+    const resetToken = jwt.sign(
+      { id: user._id, purpose: 'password_reset' },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+    const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
+    const tpl = resetPasswordEmail(user.name, resetUrl);
+    await sendEmail({ to: user.email, ...tpl });
+  }
+
+  return { sent: true };
+};
+
+const resetPassword = async (token, newPassword) => {
+  if (!token || !newPassword) throw new Error('Token and new password are required');
+  if (newPassword.length < 6) throw new Error('Password must be at least 6 characters');
+
+  let decoded;
+  try {
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    throw new Error('Reset link is invalid or has expired. Please request a new one.');
+  }
+  if (decoded.purpose !== 'password_reset') {
+    throw new Error('Invalid reset token');
+  }
+
+  const user = await User.findById(decoded.id);
+  if (!user) throw new Error('User not found');
+
+  // pre('save') hook in User model will hash this
+  user.password = newPassword;
+  await user.save();
+
+  return { success: true };
+};
+
+module.exports = { registerUser, loginUser, forgotPassword, resetPassword };

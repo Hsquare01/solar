@@ -653,6 +653,157 @@ function InvoiceModal({
   );
 }
 
+// ── UPI Payment Modal ──────────────────────────────────
+function UpiModal({ query, payment, onClose }: { query: Query; payment: PaymentRecord; onClose: () => void; }) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [data, setData] = useState<{ upiUri: string; qrDataUrl: string; payeeId: string; payeeName: string; amount: number } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const due = remaining(payment);
+  const amountToPay = due > 0 ? due : payment.amount;
+
+  useEffect(() => {
+    let cancelled = false;
+    api.post("/payments/upi", {
+      amount: amountToPay,
+      invoiceNo: payment.invoiceNo,
+      customerName: query.name,
+    })
+      .then((res) => { if (!cancelled) setData(res.data); })
+      .catch((err) => { if (!cancelled) setError(err?.response?.data?.error || "Failed to generate UPI link"); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const copyUri = () => {
+    if (!data) return;
+    navigator.clipboard.writeText(data.upiUri).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    });
+  };
+
+  const copyId = () => {
+    if (!data) return;
+    navigator.clipboard.writeText(data.payeeId).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    });
+  };
+
+  return (
+    <div
+      data-testid="upi-modal"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm px-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden">
+        <div className="bg-gradient-to-r from-violet-700 to-fuchsia-600 px-6 py-4 flex items-center justify-between">
+          <div>
+            <p className="text-[10px] text-violet-200 uppercase tracking-widest font-bold">Pay via UPI</p>
+            <h2 className="text-white font-bold">{query.name}</h2>
+            <p className="text-[10px] text-violet-200 mt-0.5">#{payment.invoiceNo}</p>
+          </div>
+          <button
+            onClick={onClose}
+            data-testid="upi-modal-close"
+            className="w-8 h-8 rounded-full bg-white/10 hover:bg-red-500 text-white flex items-center justify-center font-bold transition-colors"
+          >✕</button>
+        </div>
+
+        <div className="px-6 py-5 space-y-4">
+          {loading ? (
+            <div className="flex flex-col items-center justify-center py-10 gap-3">
+              <div className="w-8 h-8 border-2 border-violet-200 border-t-violet-600 rounded-full animate-spin" />
+              <p className="text-sm text-slate-500">Generating UPI link…</p>
+            </div>
+          ) : error ? (
+            <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-center">
+              <p className="text-3xl mb-2">⚠️</p>
+              <p className="text-sm text-red-600 font-medium" data-testid="upi-error">{error}</p>
+            </div>
+          ) : data ? (
+            <>
+              {/* Amount */}
+              <div className="text-center bg-violet-50 border border-violet-100 rounded-xl py-4">
+                <p className="text-[10px] uppercase tracking-widest text-violet-500 font-bold">Amount to Pay</p>
+                <p className="text-3xl font-black text-violet-800 tabular-nums mt-1" data-testid="upi-amount">
+                  ₹{data.amount.toLocaleString("en-IN")}
+                </p>
+                {due === 0 && (
+                  <p className="text-[10px] text-emerald-600 font-bold mt-1">(Invoice already marked paid — full project amount)</p>
+                )}
+              </div>
+
+              {/* QR */}
+              <div className="flex flex-col items-center gap-2 py-2">
+                <img
+                  src={data.qrDataUrl}
+                  alt="UPI QR Code"
+                  data-testid="upi-qr-image"
+                  className="w-56 h-56 rounded-xl border-2 border-slate-200 shadow-sm"
+                />
+                <p className="text-[10px] text-slate-400 font-medium tracking-wider uppercase">
+                  Scan with any UPI app
+                </p>
+                <div className="flex items-center gap-2 mt-1">
+                  {["GPay", "PhonePe", "Paytm", "BHIM"].map((a) => (
+                    <span
+                      key={a}
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200"
+                    >{a}</span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Payee details */}
+              <div className="rounded-xl border border-slate-200 overflow-hidden divide-y divide-slate-100 text-xs">
+                <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50">
+                  <p className="text-slate-500 font-medium">Pay to</p>
+                  <p className="font-bold text-slate-800" data-testid="upi-payee-name">{data.payeeName}</p>
+                </div>
+                <div className="flex items-center justify-between px-4 py-2.5">
+                  <p className="text-slate-500 font-medium">UPI ID</p>
+                  <button
+                    onClick={copyId}
+                    data-testid="upi-copy-id"
+                    className="font-mono font-bold text-slate-700 hover:text-violet-600 transition-colors"
+                    title="Click to copy"
+                  >{data.payeeId} 📋</button>
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="flex flex-col gap-2">
+                <a
+                  href={data.upiUri}
+                  data-testid="upi-open-app-btn"
+                  className="block w-full text-center py-3 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-700 hover:to-fuchsia-700 text-white text-sm font-black transition-colors shadow-sm shadow-violet-200"
+                >
+                  📱 Open in UPI App
+                </a>
+                <button
+                  onClick={copyUri}
+                  data-testid="upi-copy-link-btn"
+                  className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition-colors"
+                >
+                  {copied ? "✓ Copied!" : "📋 Copy Payment Link"}
+                </button>
+              </div>
+
+              <p className="text-[10px] text-slate-400 text-center leading-relaxed">
+                After payment, ask the customer for their UPI transaction ID and record it as a payment in the &quot;Manage Invoice&quot; tab.
+              </p>
+            </>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Email Modal ────────────────────────────────────────
 function EmailModal({ query, payment, onClose, onSent }: { query: Query; payment: PaymentRecord; onClose: () => void; onSent: () => void; }) {
   const [sending, setSending] = useState(false);
@@ -720,6 +871,7 @@ export default function AdminPayment() {
   const [payments,     setPayments]   = useState<Record<string, PaymentRecord>>({});
   const [modalQuery,   setModalQuery] = useState<Query | null>(null);
   const [emailModal,   setEmailModal] = useState<Query | null>(null);
+  const [upiModal,     setUpiModal]   = useState<Query | null>(null);
   const [filterStatus, setFilter]     = useState<"all"|"paid"|"partial"|"unpaid">("all");
   const [search,       setSearch]     = useState("");
   const { toast, showToast }          = useToast();
@@ -985,12 +1137,20 @@ export default function AdminPayment() {
                                   onClick={() => buildAndDownloadPDF(q, rec).catch(()=>showToast("PDF error"))}
                                   className="flex-1 inline-flex items-center justify-center gap-1 text-xs px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold transition-colors whitespace-nowrap"
                                   title="Download PDF"
+                                  data-testid={`download-pdf-btn-${q._id}`}
                                 >⬇ PDF</button>
                                 <button
                                   onClick={() => setEmailModal(q)}
                                   className="flex-1 inline-flex items-center justify-center gap-1 text-xs px-2 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-600 font-semibold transition-colors whitespace-nowrap"
                                   title="Send via email"
+                                  data-testid={`email-invoice-btn-${q._id}`}
                                 >✉ Email</button>
+                                <button
+                                  onClick={() => setUpiModal(q)}
+                                  className="flex-1 inline-flex items-center justify-center gap-1 text-xs px-2 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-600 font-semibold transition-colors whitespace-nowrap"
+                                  title="Pay via UPI"
+                                  data-testid={`upi-pay-btn-${q._id}`}
+                                >📱 UPI</button>
                               </div>
                             )}
                           </div>
@@ -1027,6 +1187,15 @@ export default function AdminPayment() {
           payment={payments[emailModal._id]}
           onClose={() => setEmailModal(null)}
           onSent={() => { setEmailModal(null); showToast("Invoice sent via email ✉"); }}
+        />
+      )}
+
+      {/* UPI Pay Modal */}
+      {upiModal && payments[upiModal._id] && (
+        <UpiModal
+          query={upiModal}
+          payment={payments[upiModal._id]}
+          onClose={() => setUpiModal(null)}
         />
       )}
 

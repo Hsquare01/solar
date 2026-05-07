@@ -74,4 +74,36 @@ const commissionEmail = (name, amount, status) => ({
   `,
 });
 
-module.exports = { sendEmail, welcomeEmail, newLeadEmail, commissionEmail };
+// Sent for password reset
+const resetPasswordEmail = (name, resetUrl) => ({
+  subject: '🔐 Reset Your Password — Ratandeep Traders',
+  html: `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; color: #1e293b;">
+      <div style="background: #0f172a; padding: 24px 32px; border-radius: 12px 12px 0 0;">
+        <h1 style="color: #fff; margin: 0; font-size: 22px;">Ratandeep Traders</h1>
+        <p style="color: #e8920a; margin: 4px 0 0; font-size: 12px; letter-spacing: 2px; text-transform: uppercase;">Password Reset</p>
+      </div>
+      <div style="border: 1px solid #e2e8f0; border-top: none; padding: 28px 32px; border-radius: 0 0 12px 12px;">
+        <p style="font-size: 15px;">Hi <strong>${name || 'there'}</strong>,</p>
+        <p style="color: #475569; font-size: 14px; line-height: 1.6;">
+          We received a request to reset your password. Click the button below to choose a new password.
+          This link is valid for <strong>1 hour</strong>.
+        </p>
+        <div style="text-align: center; margin: 28px 0;">
+          <a href="${resetUrl}" style="background: #e8920a; color: white; padding: 12px 28px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block;">
+            Reset My Password
+          </a>
+        </div>
+        <p style="color: #94a3b8; font-size: 12px; line-height: 1.6;">
+          If the button doesn't work, paste this link into your browser:<br/>
+          <a href="${resetUrl}" style="color: #e8920a; word-break: break-all;">${resetUrl}</a>
+        </p>
+        <p style="color: #94a3b8; font-size: 12px; margin-top: 24px;">
+          If you didn't request this, you can safely ignore this email — your password won't change.
+        </p>
+      </div>
+    </div>
+  `,
+});
+
+module.exports = { sendEmail, welcomeEmail, newLeadEmail, commissionEmail, resetPasswordEmail };

@@ -4,7 +4,60 @@ const Payment = require("../models/Payment");
 const express  = require("express");
 // payments route — already correct, no changes needed here
 const nodemailer = require("nodemailer");
+const QRCode = require("qrcode");
 const router   = express.Router();
+
+/**
+ * POST /api/payments/upi
+ * Body: { amount, invoiceNo, customerName }
+ * Returns: { upiUri, qrDataUrl, payeeId, payeeName }
+ *
+ * Generates a UPI deep-link (works with Google Pay, PhonePe, Paytm, BHIM, etc.)
+ * and a QR code image (data URL) so the customer can scan & pay directly to the
+ * merchant's UPI ID.
+ */
+router.post("/upi", async (req, res) => {
+  try {
+    const { amount, invoiceNo, customerName } = req.body;
+    const payeeId   = process.env.UPI_ID;
+    const payeeName = process.env.UPI_PAYEE_NAME || "Ratandeep Traders";
+
+    if (!payeeId) {
+      return res.status(500).json({
+        error: "UPI_ID is not configured on the server. Please add it to backend .env",
+      });
+    }
+    const amt = Number(amount);
+    if (!amt || amt <= 0) {
+      return res.status(400).json({ error: "amount must be a positive number" });
+    }
+
+    const note = invoiceNo
+      ? `Invoice ${invoiceNo}${customerName ? " - " + customerName : ""}`
+      : "Solar Payment";
+
+    const params = new URLSearchParams({
+      pa: payeeId,
+      pn: payeeName,
+      am: amt.toFixed(2),
+      cu: "INR",
+      tn: note,
+    });
+    const upiUri = `upi://pay?${params.toString()}`;
+
+    const qrDataUrl = await QRCode.toDataURL(upiUri, {
+      errorCorrectionLevel: "M",
+      width: 320,
+      margin: 1,
+      color: { dark: "#0f172a", light: "#ffffff" },
+    });
+
+    res.json({ upiUri, qrDataUrl, payeeId, payeeName, amount: amt, invoiceNo });
+  } catch (err) {
+    console.error("UPI generation error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
 
 /**
  * POST /api/payments/send-invoice-email
