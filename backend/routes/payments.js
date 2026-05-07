@@ -83,26 +83,26 @@ router.get("/", async (req, res) => {
   }
 });
 router.post("/send-invoice-email", async (req, res) => {
-  const { to, customerName, invoiceNo, amount, gstRate = 8.9, note, pdfBase64 } = req.body;
+  try {
+    const { to, customerName, invoiceNo, amount, gstRate = 8.9, note, pdfBase64 } = req.body;
 
-  if (!to || !pdfBase64) {
-    return res.status(400).json({ error: "Missing required fields: to, pdfBase64" });
-  }
+    if (!to || !pdfBase64) {
+      return res.status(400).json({ error: "Missing required fields: to, pdfBase64" });
+    }
 
-  // Configure your SMTP transport
-  // Use environment variables — never hard-code credentials
-  const transporter = nodemailer.createTransport({
-    service: "gmail",   // or your SMTP provider
-    auth: {
-      user: process.env.MAIL_USER,   // e.g. ratandeeptraders1@gmail.com
-      pass: process.env.MAIL_PASS,   // App password (not your Google password)
-    },
-  });
+    // Configure SMTP transport (single env-var source of truth, falls back to MAIL_*)
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: process.env.EMAIL_USER || process.env.MAIL_USER,
+        pass: process.env.EMAIL_PASS || process.env.MAIL_PASS,
+      },
+    });
 
-  const gstAmount  = Math.round(amount * (gstRate / 100));
-  const grandTotal = amount + gstAmount;
+    const gstAmount  = Math.round(amount * (gstRate / 100));
+    const grandTotal = amount + gstAmount;
 
-  const html = `
+    const html = `
     <div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1e293b;">
       <div style="background:#0f172a;padding:24px 32px;border-radius:12px 12px 0 0;">
         <h1 style="color:#fff;margin:0;font-size:22px;">Ratandeep Traders</h1>
@@ -146,20 +146,27 @@ router.post("/send-invoice-email", async (req, res) => {
     </div>
   `;
 
-  await transporter.sendMail({
-    from:        `"Ratandeep Traders" <${process.env.MAIL_USER}>`,
-    to,
-    subject:     `Invoice #${invoiceNo} — Ratandeep Traders`,
-    html,
-    attachments: [{
-      filename:    `Invoice-${invoiceNo}.pdf`,
-      content:     pdfBase64,
-      encoding:    "base64",
-      contentType: "application/pdf",
-    }],
-  });
+    await transporter.sendMail({
+      from:        `"Ratandeep Traders" <${process.env.EMAIL_USER || process.env.MAIL_USER}>`,
+      to,
+      subject:     `Invoice #${invoiceNo} — Ratandeep Traders`,
+      html,
+      attachments: [{
+        filename:    `Invoice-${invoiceNo}.pdf`,
+        content:     pdfBase64,
+        encoding:    "base64",
+        contentType: "application/pdf",
+      }],
+    });
 
-  res.json({ success: true, message: `Invoice sent to ${to}` });
+    res.json({ success: true, message: `Invoice sent to ${to}` });
+  } catch (err) {
+    console.error("send-invoice-email error:", err);
+    res.status(500).json({
+      success: false,
+      error: err.message || "Failed to send invoice email. Please try again.",
+    });
+  }
 });
 
 module.exports = router;
