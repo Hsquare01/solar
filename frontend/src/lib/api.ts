@@ -1,7 +1,18 @@
 import axios from 'axios';
 
-// Use VITE_API_URL (already includes /api suffix)
-const API_BASE_URL = import.meta.env.VITE_API_URL;
+// Resolve API base URL.
+// Production / Emergent platform → REACT_APP_BACKEND_URL is injected automatically.
+// We always append /api ourselves because the backend mounts all routes under /api.
+const RAW_BASE =
+  // @ts-ignore - injected at build time
+  import.meta.env.REACT_APP_BACKEND_URL ||
+  // @ts-ignore
+  import.meta.env.VITE_API_URL ||
+  '';
+
+// Strip a trailing /api if user already included it, then re-append a single /api
+const BASE_NO_API = String(RAW_BASE).replace(/\/+$/, '').replace(/\/api$/, '');
+const API_BASE_URL = `${BASE_NO_API}/api`;
 
 const api = axios.create({
   baseURL: API_BASE_URL,

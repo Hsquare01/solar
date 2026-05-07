@@ -29,7 +29,7 @@ const registerUser = async (userData) => {
     referredBy: referredBy ? referredBy.toUpperCase() : null,
   });
 
-  const emailTemplate = welcomeEmail(name, referralCode, process.env.FRONTEND_URL);
+  const emailTemplate = welcomeEmail(name, referralCode, process.env.FRONTEND_URL || process.env.APP_URL || '');
   await sendEmail({ to: email, ...emailTemplate });
 
   const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '30d' });
@@ -66,7 +66,8 @@ const forgotPassword = async (email) => {
       process.env.JWT_SECRET,
       { expiresIn: '1h' }
     );
-    const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
+    const baseUrl = process.env.FRONTEND_URL || process.env.APP_URL || '';
+    const resetUrl = `${baseUrl}/reset-password?token=${resetToken}`;
     const tpl = resetPasswordEmail(user.name, resetUrl);
     await sendEmail({ to: user.email, ...tpl });
   }

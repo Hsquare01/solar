@@ -5,6 +5,9 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   base: "/",
+  // Allow both VITE_ and REACT_APP_ prefixed env vars to be available via import.meta.env
+  // (the Emergent platform injects REACT_APP_BACKEND_URL automatically)
+  envPrefix: ['VITE_', 'REACT_APP_'],
   server: {
     host: '0.0.0.0',
     port: 3000,

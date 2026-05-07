@@ -72,7 +72,8 @@ export default function ContactPage() {
     if (!validate()) return;
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/queries/submit`, {
+      const apiBase = (import.meta.env.REACT_APP_BACKEND_URL || import.meta.env.VITE_API_URL || '').replace(/\/+$/, '').replace(/\/api$/, '');
+      const res = await fetch(`${apiBase}/api/queries/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
