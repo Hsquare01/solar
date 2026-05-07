@@ -8,9 +8,11 @@ const validateReferralCode = async (code) => {
 
 const getMyReferralDetails = async (userId, frontendUrl) => {
   const user = await User.findById(userId).select('-password');
+  if (!user) throw new Error('User not found');
+  const baseUrl = frontendUrl || process.env.FRONTEND_URL || process.env.APP_URL || '';
   return {
     referralCode: user.referralCode,
-    referralLink: `${frontendUrl}/register?ref=${user.referralCode}`,
+    referralLink: `${baseUrl}/register?ref=${user.referralCode}`,
     totalLeads: user.totalLeads,
     totalEarnings: user.totalEarnings,
     pendingEarnings: user.pendingEarnings,

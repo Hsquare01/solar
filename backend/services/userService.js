@@ -27,7 +27,7 @@ const getUserDashboardData = async (userId, frontendUrl) => {
   const user = await User.findById(userId).select('-password');
   if (!user) return null;
 
-  const leads = await Lead.find({ referrerId: userId }).sort({ createdAt: -1 });
+  const leads = await Lead.find({ referrerId: userId }).sort({ createdAt: -1 }).limit(100);
 
   const stats = {
     totalLeads: leads.length,
